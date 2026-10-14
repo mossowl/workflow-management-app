@@ -1,0 +1,98 @@
+name: jh-workflow-management-app
+
+x-labels: &labels
+  jobs.team: jh
+  jobs.repo: workflow-management-app
+
+x-host-user: &host-user "${UID:-1000}:${GID:-1000}"
+
+services:
+  dev:
+    build:
+      context: .
+      target: dev
+      labels: *labels
+    image: jh-workflow-management-app-dev:local
+    labels: *labels
+    user: *host-user
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - nuget-cache:/cache/nuget
+      - npm-cache:/cache/npm
+    environment:
+      # Integration tests create and drop their own databases (KTD16) with the migrator role.
+      TEST_DB_ADMIN_CONNECTION: "Host=db;Port=5432;Database=workflow;Username=wma_migrator;Password=${MIGRATOR_DB_PASSWORD:?set in .env}"
+      TEST_DB_APP_PASSWORD: "${APP_DB_PASSWORD:?set in .env}"
+    cpus: "2"
+    mem_limit: 3g
+    networks: [default]
+
+  db:
+    image: postgres:18.6-bookworm@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c
+    labels: *labels
+    user: *host-user
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set in .env}"
+      MIGRATOR_DB_PASSWORD: "${MIGRATOR_DB_PASSWORD:?set in .env}"
+      APP_DB_PASSWORD: "${APP_DB_PASSWORD:?set in .env}"
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP, so the check fails while the entrypoint's socket-only init server is still running.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "workflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    cpus: "0.5"
+    mem_limit: 768m
+    networks: [default]
+
+  migrate:
+    build:
+      context: .
+      target: migrator
+      labels: *labels
+    image: jh-workflow-management-app-migrator:local
+    labels: *labels
+    user: *host-user
+    command: ["--connection", "Host=db;Port=5432;Database=workflow;Username=wma_migrator;Password=${MIGRATOR_DB_PASSWORD:?set in .env}"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    cpus: "0.5"
+    mem_limit: 512m
+    networks: [default]
+
+  app:
+    build:
+      context: .
+      target: runtime
+      labels: *labels
+    image: jh-workflow-management-app:local
+    labels: *labels
+    user: *host-user
+    environment:
+      ConnectionStrings__Workflow: "Host=db;Port=5432;Database=workflow;Username=wma_app;Password=${APP_DB_PASSWORD:?set in .env}"
+    ports:
+      - "127.0.0.1:${APP_PORT:-8280}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    cpus: "1"
+    mem_limit: 1g
+    networks: [default]
+
+networks:
+  default:
+    labels: *labels
+
+volumes:
+  db-data:
+    labels: *labels
+  nuget-cache:
+    labels: *labels
+  npm-cache:
+    labels: *labels
