@@ -30,3 +30,25 @@ stays a single service.
 
 This host's Docker has no buildx plugin. Compose builds with its built-in BuildKit client, which works,
 but `docker buildx` commands are unavailable. Nothing in the `Dockerfile` relies on buildx-only syntax.
+
+## Packages
+
+Exact versions; the lockfiles (`backend/*/packages.lock.json`, `tests/*/*/packages.lock.json`,
+`frontend/package-lock.json`) are committed and the image build restores in locked mode / `npm ci`.
+
+| Package | Version | Note |
+|---|---|---|
+| EF Core (`Microsoft.EntityFrameworkCore`, `.Relational`, `.Design`), ASP.NET packages | 10.0.12 | `Directory.Packages.props` (central package management) |
+| `Npgsql.EntityFrameworkCore.PostgreSQL`, `Npgsql.DependencyInjection` | 10.0.3 | latest 10.0.x |
+| `dotnet-ef` local tool | 10.0.12 | `.config/dotnet-tools.json` |
+| `xunit.v3` / `xunit.runner.visualstudio` | 3.2.2 / 3.1.5 | latest 3.x line; 4.x was released recently and is a later bump |
+| `Microsoft.NET.Test.Sdk` | 18.10.1 | |
+| `react`, `react-dom`, `@types/react`, `@types/react-dom` | 19.3.0 | |
+| `vite` / `@vitejs/plugin-react` | 8.3.4 / 6.1.2 | |
+| `vitest` / `jsdom` / `@testing-library/react` | 5.0.3 / 30.1.2 / 16.3.3 | |
+| `typescript` | 6.0.3 | `~6.0` per KTD1; 7.x tooling compatibility is unverified |
+| `eslint` / `@eslint/js` / `typescript-eslint` / `eslint-plugin-react-hooks` | 10.12.0 / 10.0.1 / 8.71.1 / 7.1.1 | |
+| `@types/node` | 24.19.2 | matches the Node 24 runtime; types the Vite config |
+
+React Router, TanStack Query, Playwright and axe are added with the units that first use them (U6, U10, U11),
+at the versions KTD1 names.

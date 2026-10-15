@@ -42,8 +42,6 @@ RUN dotnet restore backend/Api/Api.csproj --locked-mode \
  && dotnet tool restore
 COPY backend/ backend/
 RUN dotnet publish backend/Api/Api.csproj -c Release --no-restore -o /out
-RUN dotnet ef migrations bundle --project backend/Persistence --startup-project backend/Persistence \
-      --configuration Release --self-contained -r linux-x64 -o /bundle/efbundle
 
 # runtime: one image serves the API, the built SPA, the worker and the operator CLI.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.12-noble@sha256:222759b391a1aaf241166672c8f99b2d4ada452e7b5319f3c6e8f265a37b5ad4 AS runtime
@@ -57,8 +55,12 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=3 \
   CMD ["dotnet", "WorkflowApp.Api.dll", "healthcheck"]
 ENTRYPOINT ["dotnet", "WorkflowApp.Api.dll"]
 
+FROM backend-build AS migrations-build
+RUN dotnet ef migrations bundle --project backend/Persistence --startup-project backend/Persistence \
+      --configuration Release --self-contained -r linux-x64 -o /bundle/efbundle
+
 # migrator: the self-contained EF migrations bundle, run once per deployment before the app starts.
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0.12-noble@sha256:12dd273c196e92aa91542749b8df0996f497f812811abba9e6613b484f681dd0 AS migrator
 WORKDIR /migrator
-COPY --from=backend-build /bundle/efbundle ./efbundle
+COPY --from=migrations-build /bundle/efbundle ./efbundle
 ENTRYPOINT ["/migrator/efbundle"]

@@ -57,7 +57,7 @@ services:
     image: jh-workflow-management-app-migrator:local
     labels: *labels
     user: *host-user
-    command: ["--connection", "Host=db;Port=5432;Database=workflow;Username=wma_migrator;Password=${MIGRATOR_DB_PASSWORD:?set in .env}"]
+    command: ["--connection", "Host=db;Port=5432;Database=workflow;Username=wma_migrator;Password=${MIGRATOR_DB_PASSWORD:?set in .env};GSS Encryption Mode=Disable"]
     depends_on:
       db:
         condition: service_healthy
@@ -75,7 +75,7 @@ services:
     labels: *labels
     user: *host-user
     environment:
-      ConnectionStrings__Workflow: "Host=db;Port=5432;Database=workflow;Username=wma_app;Password=${APP_DB_PASSWORD:?set in .env}"
+      ConnectionStrings__Workflow: "Host=db;Port=5432;Database=workflow;Username=wma_app;Password=${APP_DB_PASSWORD:?set in .env};GSS Encryption Mode=Disable"
     ports:
       - "127.0.0.1:${APP_PORT:-8280}:8080"
     depends_on:
