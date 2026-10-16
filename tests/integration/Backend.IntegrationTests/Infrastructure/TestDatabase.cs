@@ -1,9 +1,13 @@
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using WorkflowApp.Api.Cli;
+using WorkflowApp.Persistence;
 
 namespace WorkflowApp.Backend.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// A throwaway database on the compose <c>db</c> service, created per test class and dropped afterwards (KTD16).
+/// A throwaway database on the compose <c>db</c> service, created per test class, migrated to head as the
+/// migrator role, and dropped afterwards (KTD16).
 /// </summary>
 public sealed class TestDatabase : IAsyncLifetime
 {
@@ -29,6 +33,35 @@ public sealed class TestDatabase : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await ExecuteAdminAsync($"CREATE DATABASE \"{Name}\"");
+        await using var context = CreateMigratorContext();
+        await context.Database.MigrateAsync();
+    }
+
+    public AppDbContext CreateMigratorContext() =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(MigratorConnectionString).Options);
+
+    /// <summary>Runs the real <c>seed</c> CLI command against this database as the app role.</summary>
+    public async Task SeedAsync()
+    {
+        var exitCode = await CliEntry.RunAsync(["seed", $"--ConnectionStrings:Workflow={AppConnectionString}"]);
+        Assert.Equal(0, exitCode);
+    }
+
+    /// <summary>Executes SQL as the DML-only app role, the same access a missed application check would have.</summary>
+    public async Task<int> ExecuteAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(AppConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        return await command.ExecuteNonQueryAsync();
+    }
+
+    public async Task<T> ScalarAsync<T>(string sql)
+    {
+        await using var connection = new NpgsqlConnection(AppConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        return (T)(await command.ExecuteScalarAsync())!;
     }
 
     public async ValueTask DisposeAsync()

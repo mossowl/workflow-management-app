@@ -9,6 +9,7 @@ public static class CliEntry
     private static readonly Dictionary<string, Func<string[], Task<int>>> Commands = new()
     {
         ["healthcheck"] = HealthcheckCommand.RunAsync,
+        ["seed"] = SeedCommand.RunAsync,
     };
 
     public static bool IsCommand(string[] args) => args.Length > 0 && Commands.ContainsKey(args[0]);

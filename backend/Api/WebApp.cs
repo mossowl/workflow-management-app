@@ -1,5 +1,5 @@
 using WorkflowApp.Api.Diagnostics;
-using WorkflowApp.Persistence;
+using WorkflowApp.Api.Endpoints;
 
 namespace WorkflowApp.Api;
 
@@ -9,10 +9,7 @@ public static class WebApp
     public static WebApplication Build(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
-        var connectionString = builder.Configuration.GetConnectionString(PersistenceSetup.ConnectionStringName)
-            ?? throw new InvalidOperationException($"ConnectionStrings:{PersistenceSetup.ConnectionStringName} is not configured.");
-
-        builder.Services.AddWorkflowPersistence(connectionString);
+        builder.Services.AddWorkflowCore(builder.Configuration);
         builder.Services.AddWorkflowProblemDetails();
         builder.Services.AddWorkflowHealthChecks();
 
@@ -26,6 +23,7 @@ public static class WebApp
         app.MapWorkflowHealthChecks();
 
         var api = app.MapGroup("/api");
+        api.MapTestResetEndpoint(app.Configuration);
         // Unknown /api routes are API 404s, never the SPA shell.
         api.MapFallback("{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound));
 

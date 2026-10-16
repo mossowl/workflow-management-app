@@ -32,11 +32,15 @@ docker compose run --rm dev bash -c 'cd frontend && npm ci'
 docker compose run --rm dev npm --prefix frontend run test -- --run
 docker compose run --rm dev npm --prefix frontend run lint
 docker compose run --rm dev npm --prefix frontend run typecheck
-docker compose run --rm dev dotnet tool restore
-docker compose run --rm dev dotnet ef migrations has-pending-model-changes --project backend/Persistence
+docker compose run --rm dev bash -c 'dotnet tool restore && dotnet ef migrations has-pending-model-changes --project backend/Persistence'
 ```
 
 Integration tests create and drop one `test_<guid>` database per test class on the `db` service.
+`dotnet tool restore` is needed in each fresh `dev` container before `dotnet ef`; the tool package itself is
+cached in the NuGet volume.
+
+New migrations: `docker compose run --rm dev bash -c 'dotnet tool restore && dotnet ef migrations add <Name> --project backend/Persistence'`.
+State in each migration's summary comment whether it can be reversed.
 
 ### Running the application
 
