@@ -38,7 +38,9 @@ COPY backend/Api/Api.csproj backend/Api/packages.lock.json backend/Api/
 COPY backend/Application/Application.csproj backend/Application/packages.lock.json backend/Application/
 COPY backend/Persistence/Persistence.csproj backend/Persistence/packages.lock.json backend/Persistence/
 COPY backend/Notifications/Notifications.csproj backend/Notifications/packages.lock.json backend/Notifications/
+# The linux-x64 restore caches the runtime pack the self-contained migrations bundle needs.
 RUN dotnet restore backend/Api/Api.csproj --locked-mode \
+ && dotnet restore backend/Persistence/Persistence.csproj -r linux-x64 \
  && dotnet tool restore
 COPY backend/ backend/
 RUN dotnet publish backend/Api/Api.csproj -c Release --no-restore -o /out
@@ -51,7 +53,7 @@ COPY --from=frontend-build /src/frontend/dist ./wwwroot/
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_CLI_TELEMETRY_OPTOUT=1
 EXPOSE 8080
-HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s --retries=3 \
   CMD ["dotnet", "WorkflowApp.Api.dll", "healthcheck"]
 ENTRYPOINT ["dotnet", "WorkflowApp.Api.dll"]
 

@@ -18,7 +18,7 @@ public sealed class ConstraintTests(TestDatabase database) : IClassFixture<TestD
 
     public async ValueTask InitializeAsync()
     {
-        await database.SeedAsync();
+        await database.EnsureSeededAsync();
         await database.ExecuteAsync($"""
             INSERT INTO tickets (id, org_id, title, description, status, assignee_id, created_by_id, version, created_at, updated_at)
             VALUES ('{_acmeTicket}', '{Acme}', 'Printer jammed', '', 'open', '{Ben}', '{Ada}', 1, now(), now());

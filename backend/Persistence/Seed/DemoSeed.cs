@@ -42,13 +42,12 @@ public sealed class DemoSeed(AppDbContext db, UserManager<AppUser> users, TimePr
     {
         var now = clock.GetUtcNow();
 
-        foreach (var (id, userName, displayName) in Users)
+        var userIds = Users.Select(u => u.Id).ToList();
+        var existingUsers = await db.Users.Where(u => userIds.Contains(u.Id)).Select(u => u.Id).ToListAsync(cancellationToken);
+        foreach (var (id, userName, displayName) in Users.Where(u => !existingUsers.Contains(u.Id)))
         {
-            if (await users.FindByIdAsync(id.ToString()) is null)
-            {
-                var user = new AppUser { Id = id, UserName = userName, DisplayName = displayName, Email = $"{userName}@example.test" };
-                ThrowIfFailed(await users.CreateAsync(user, DemoPassword), userName);
-            }
+            var user = new AppUser { Id = id, UserName = userName, DisplayName = displayName, Email = $"{userName}@example.test" };
+            ThrowIfFailed(await users.CreateAsync(user, DemoPassword), userName);
         }
 
         var existingOrgs = await db.Organizations.Select(o => o.Id).ToListAsync(cancellationToken);

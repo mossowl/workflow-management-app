@@ -12,22 +12,18 @@ public static class TestResetEndpoint
 {
     public const string EnabledKey = "Testing:ResetEndpoint";
 
-    // Children before parents. Data Protection keys and the migrations history are kept.
-    private const string DeleteAll = """
-        DELETE FROM notifications;
-        DELETE FROM notification_work;
-        DELETE FROM comments;
-        DELETE FROM activity_events;
-        DELETE FROM idempotency_records;
-        DELETE FROM tickets;
-        DELETE FROM memberships;
-        DELETE FROM organizations;
-        DELETE FROM user_sessions;
-        DELETE FROM user_tokens;
-        DELETE FROM user_logins;
-        DELETE FROM user_claims;
-        DELETE FROM users;
-        """;
+    /// <summary>
+    /// Every application table, children before parents. Data Protection keys (and the migrations history,
+    /// which is not in the model) are kept. A unit test fails when the model gains a table missing here.
+    /// </summary>
+    public static readonly IReadOnlyList<string> DeletedTables =
+    [
+        "notifications", "notification_work", "comments", "activity_events", "idempotency_records", "tickets",
+        "memberships", "organizations", "user_sessions", "user_tokens", "user_logins", "user_claims", "users",
+    ];
+
+    // One command: Npgsql sends the statements as a single batch, which PostgreSQL runs in one implicit transaction.
+    private static readonly string DeleteAll = string.Concat(DeletedTables.Select(table => $"DELETE FROM {table};"));
 
     public static void MapTestResetEndpoint(this IEndpointRouteBuilder api, IConfiguration configuration)
     {
@@ -38,11 +34,7 @@ public static class TestResetEndpoint
 
         api.MapPost("/test/reset", async (AppDbContext db, DemoSeed seed, CancellationToken cancellationToken) =>
         {
-            await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
-            {
-                await db.Database.ExecuteSqlRawAsync(DeleteAll, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            }
+            await db.Database.ExecuteSqlRawAsync(DeleteAll, cancellationToken);
             await seed.RunAsync(cancellationToken);
             return Results.NoContent();
         });

@@ -43,6 +43,11 @@ public sealed class TestDatabase : IAsyncLifetime
     public AppDbContext CreateMigratorContext() =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(MigratorConnectionString).Options);
 
+    private Task? _seeded;
+
+    /// <summary>Seeds once per fixture, for test classes that only need the demo data to exist.</summary>
+    public Task EnsureSeededAsync() => _seeded ??= SeedAsync();
+
     /// <summary>Runs the real <c>seed</c> CLI command against this database as the app role.</summary>
     public async Task SeedAsync()
     {
