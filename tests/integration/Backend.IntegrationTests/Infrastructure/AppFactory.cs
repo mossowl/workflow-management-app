@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using WorkflowApp.Persistence;
 
 namespace WorkflowApp.Backend.IntegrationTests.Infrastructure;
 
@@ -12,7 +13,7 @@ public sealed class AppFactory(
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("ConnectionStrings:Workflow", connectionString);
+        builder.UseSetting($"ConnectionStrings:{PersistenceSetup.ConnectionStringName}", connectionString);
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);

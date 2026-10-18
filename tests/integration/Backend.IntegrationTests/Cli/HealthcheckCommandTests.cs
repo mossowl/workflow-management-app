@@ -20,8 +20,7 @@ public sealed class HealthcheckCommandTests(TestDatabase database) : IClassFixtu
     [Fact]
     public async Task Exits_non_zero_when_the_app_is_unhealthy()
     {
-        var unreachable = database.AppConnectionString.Replace(database.Name, "does_not_exist");
-        await using var factory = new AppFactory(unreachable);
+        await using var factory = new AppFactory(database.UnreachableConnectionString);
         factory.UseKestrel(0);
         factory.StartServer();
 

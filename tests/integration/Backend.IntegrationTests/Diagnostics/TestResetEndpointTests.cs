@@ -1,6 +1,8 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
+using WorkflowApp.Api.Diagnostics;
+using WorkflowApp.Api.Endpoints;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
 using static WorkflowApp.Backend.IntegrationTests.Infrastructure.SeedIds;
 
@@ -8,7 +10,7 @@ namespace WorkflowApp.Backend.IntegrationTests.Diagnostics;
 
 public sealed class TestResetEndpointTests(TestDatabase database) : IClassFixture<TestDatabase>
 {
-    private static readonly Dictionary<string, string?> ResetEnabled = new() { ["Testing:ResetEndpoint"] = "true" };
+    private static readonly Dictionary<string, string?> ResetEnabled = new() { [TestResetEndpoint.EnabledKey] = "true" };
 
     [Fact]
     public async Task Reset_is_not_mapped_unless_enabled_in_configuration()
@@ -47,15 +49,14 @@ public sealed class TestResetEndpointTests(TestDatabase database) : IClassFixtur
     {
         // The reset endpoint against a database that does not exist throws from deep inside Npgsql.
         var logs = new CapturingLoggerProvider();
-        var unreachable = database.AppConnectionString.Replace(database.Name, "does_not_exist");
-        await using var factory = new AppFactory(unreachable, ResetEnabled,
+        await using var factory = new AppFactory(database.UnreachableConnectionString, ResetEnabled,
             builder => builder.ConfigureLogging(logging => logging.AddProvider(logs)));
 
         var response = await factory.CreateClient().PostAsync("/api/test/reset", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         var problem = await Problems.ReadAsync(response);
-        var requestId = response.Headers.GetValues("X-Request-Id").Single();
+        var requestId = response.Headers.GetValues(RequestIdMiddleware.HeaderName).Single();
         Assert.Equal("internal_error", problem.GetProperty("code").GetString());
         Assert.Equal(requestId, problem.GetProperty("requestId").GetString());
         Assert.False(problem.TryGetProperty("detail", out _), "the body must not leak exception details");

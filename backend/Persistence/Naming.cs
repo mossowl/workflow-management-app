@@ -10,7 +10,7 @@ internal static partial class Naming
 
     /// <summary>A <c>CHECK (column IN (...))</c> body listing every value of <typeparamref name="TEnum"/>.</summary>
     public static string EnumCheck<TEnum>(string column) where TEnum : struct, Enum =>
-        $"{column} IN ({string.Join(", ", Enum.GetNames<TEnum>().Select(name => $"'{SnakeCase(name)}'"))})";
+        $"{column} IN ({string.Join(", ", SnakeCaseEnumConverter<TEnum>.StoredValues.Select(value => $"'{value}'"))})";
 
     [GeneratedRegex("(?<=[a-z0-9])([A-Z])")]
     private static partial Regex UpperAfterLowerOrDigit();
@@ -24,6 +24,9 @@ internal sealed class SnakeCaseEnumConverter<TEnum>() : ValueConverter<TEnum, st
 {
     private static readonly Dictionary<TEnum, string> ToStore =
         Enum.GetValues<TEnum>().ToDictionary(value => value, value => Naming.SnakeCase(value.ToString()));
+
+    /// <summary>Every stored value, in declaration order.</summary>
+    public static IEnumerable<string> StoredValues => ToStore.Values;
 
     private static readonly Dictionary<string, TEnum> FromStore = ToStore.ToDictionary(pair => pair.Value, pair => pair.Key);
 }

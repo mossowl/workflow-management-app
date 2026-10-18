@@ -30,6 +30,9 @@ public sealed class TestDatabase : IAsyncLifetime
         Password = AppPassword,
     }.ConnectionString;
 
+    /// <summary>The app role's connection string pointed at a database that does not exist.</summary>
+    public string UnreachableConnectionString => AppConnectionString.Replace(Name, "does_not_exist");
+
     public async ValueTask InitializeAsync()
     {
         await ExecuteAdminAsync($"CREATE DATABASE \"{Name}\"");
@@ -43,26 +46,28 @@ public sealed class TestDatabase : IAsyncLifetime
     /// <summary>Runs the real <c>seed</c> CLI command against this database as the app role.</summary>
     public async Task SeedAsync()
     {
-        var exitCode = await CliEntry.RunAsync(["seed", $"--ConnectionStrings:Workflow={AppConnectionString}"]);
+        var exitCode = await CliEntry.RunAsync(["seed", $"--ConnectionStrings:{PersistenceSetup.ConnectionStringName}={AppConnectionString}"]);
         Assert.Equal(0, exitCode);
     }
 
     /// <summary>Executes SQL as the DML-only app role, the same access a missed application check would have.</summary>
-    public async Task<int> ExecuteAsync(string sql)
-    {
-        await using var connection = new NpgsqlConnection(AppConnectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
-        return await command.ExecuteNonQueryAsync();
-    }
+    public Task<int> ExecuteAsync(string sql) => RunAsync(AppConnectionString, sql, command => command.ExecuteNonQueryAsync());
 
-    public async Task<T> ScalarAsync<T>(string sql)
-    {
-        await using var connection = new NpgsqlConnection(AppConnectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
-        return (T)(await command.ExecuteScalarAsync())!;
-    }
+    public async Task<T> ScalarAsync<T>(string sql) =>
+        (T)(await RunAsync(AppConnectionString, sql, command => command.ExecuteScalarAsync()))!;
+
+    /// <summary>Reads every row of <paramref name="sql"/>, run as the app role.</summary>
+    public Task<List<T>> RowsAsync<T>(string sql, Func<NpgsqlDataReader, T> read) =>
+        RunAsync(AppConnectionString, sql, async command =>
+        {
+            await using var reader = await command.ExecuteReaderAsync();
+            var rows = new List<T>();
+            while (await reader.ReadAsync())
+            {
+                rows.Add(read(reader));
+            }
+            return rows;
+        });
 
     public async ValueTask DisposeAsync()
     {
@@ -70,11 +75,13 @@ public sealed class TestDatabase : IAsyncLifetime
         await ExecuteAdminAsync($"DROP DATABASE IF EXISTS \"{Name}\" WITH (FORCE)");
     }
 
-    private static async Task ExecuteAdminAsync(string sql)
+    private static Task<int> ExecuteAdminAsync(string sql) => RunAsync(AdminConnection, sql, command => command.ExecuteNonQueryAsync());
+
+    private static async Task<T> RunAsync<T>(string connectionString, string sql, Func<NpgsqlCommand, Task<T>> run)
     {
-        await using var connection = new NpgsqlConnection(AdminConnection);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync();
+        return await run(command);
     }
 }

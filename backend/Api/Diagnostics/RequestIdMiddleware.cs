@@ -13,11 +13,12 @@ public static class RequestIdMiddleware
         app.Use((context, next) =>
         {
             // OnStarting survives the exception handler clearing the response headers.
-            context.Response.OnStarting(() =>
+            context.Response.OnStarting(static state =>
             {
-                context.Response.Headers[HeaderName] = context.TraceIdentifier;
+                var httpContext = (HttpContext)state;
+                httpContext.Response.Headers[HeaderName] = httpContext.TraceIdentifier;
                 return Task.CompletedTask;
-            });
+            }, context);
             return next(context);
         });
 }

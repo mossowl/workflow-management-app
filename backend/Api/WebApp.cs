@@ -3,7 +3,7 @@ using WorkflowApp.Api.Endpoints;
 
 namespace WorkflowApp.Api;
 
-/// <summary>Builds the single application: same-origin API, built SPA, and (later) the worker (R1).</summary>
+/// <summary>Builds the single application: same-origin API and built SPA in one process (R1).</summary>
 public static class WebApp
 {
     public static WebApplication Build(string[] args)

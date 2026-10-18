@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace WorkflowApp.Persistence;
 
@@ -11,7 +12,7 @@ public static class PersistenceSetup
     public static IServiceCollection AddWorkflowPersistence(this IServiceCollection services, string connectionString)
     {
         services.AddNpgsqlDataSource(connectionString);
-        services.AddDbContext<AppDbContext>((provider, options) => options.UseNpgsql(provider.GetRequiredService<Npgsql.NpgsqlDataSource>()));
+        services.AddDbContext<AppDbContext>((provider, options) => options.UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>()));
         return services;
     }
 }

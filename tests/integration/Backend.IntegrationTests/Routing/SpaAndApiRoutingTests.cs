@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
+using WorkflowApp.Api.Diagnostics;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
 
 namespace WorkflowApp.Backend.IntegrationTests.Routing;
@@ -28,7 +29,7 @@ public sealed class SpaAndApiRoutingTests(TestDatabase database) : IClassFixture
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         var problem = await Problems.ReadAsync(response);
         Assert.Equal("not_found", problem.GetProperty("code").GetString());
-        Assert.Equal(response.Headers.GetValues("X-Request-Id").Single(), problem.GetProperty("requestId").GetString());
+        Assert.Equal(response.Headers.GetValues(RequestIdMiddleware.HeaderName).Single(), problem.GetProperty("requestId").GetString());
     }
 
     [Fact]

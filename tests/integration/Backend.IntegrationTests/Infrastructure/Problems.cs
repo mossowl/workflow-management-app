@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace WorkflowApp.Backend.IntegrationTests.Infrastructure;
@@ -8,7 +9,6 @@ public static class Problems
     public static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
     {
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var body = await response.Content.ReadAsStringAsync();
-        return JsonDocument.Parse(body).RootElement.Clone();
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 }

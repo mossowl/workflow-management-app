@@ -10,6 +10,8 @@ namespace WorkflowApp.Api.Endpoints;
 /// </summary>
 public static class TestResetEndpoint
 {
+    public const string EnabledKey = "Testing:ResetEndpoint";
+
     // Children before parents. Data Protection keys and the migrations history are kept.
     private const string DeleteAll = """
         DELETE FROM notifications;
@@ -29,7 +31,7 @@ public static class TestResetEndpoint
 
     public static void MapTestResetEndpoint(this IEndpointRouteBuilder api, IConfiguration configuration)
     {
-        if (!configuration.GetValue<bool>("Testing:ResetEndpoint"))
+        if (!configuration.GetValue<bool>(EnabledKey))
         {
             return;
         }
