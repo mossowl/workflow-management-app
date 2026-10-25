@@ -22,7 +22,6 @@ public static class TestResetEndpoint
         "memberships", "organizations", "user_sessions", "user_tokens", "user_logins", "user_claims", "users",
     ];
 
-    // One command: Npgsql sends the statements as a single batch, which PostgreSQL runs in one implicit transaction.
     private static readonly string DeleteAll = string.Concat(DeletedTables.Select(table => $"DELETE FROM {table};"));
 
     public static void MapTestResetEndpoint(this IEndpointRouteBuilder api, IConfiguration configuration)
@@ -34,7 +33,11 @@ public static class TestResetEndpoint
 
         api.MapPost("/test/reset", async (AppDbContext db, DemoSeed seed, CancellationToken cancellationToken) =>
         {
-            await db.Database.ExecuteSqlRawAsync(DeleteAll, cancellationToken);
+            await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+            {
+                await db.Database.ExecuteSqlRawAsync(DeleteAll, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
             await seed.RunAsync(cancellationToken);
             return Results.NoContent();
         });
