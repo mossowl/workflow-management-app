@@ -59,7 +59,7 @@ schema-owning `wma_migrator` role, and the app connects as the DML-only `wma_app
 
 | Service | Purpose | Cap |
 |---|---|---|
-| `dev` | .NET SDK + Node toolchain; repo bind-mounted at `/workspace`; NuGet and npm caches in named volumes | 2 CPU / 3 GB |
+| `dev` | .NET SDK + Node toolchain; repo bind-mounted at `/workspace`; NuGet and npm caches in named volumes | 1.5 CPU / 3 GB |
 | `db` | PostgreSQL 18, data volume at `/var/lib/postgresql` | 0.5 CPU / 768 MB |
 | `migrate` | One-shot EF migrations bundle; runs after `db` is healthy | 0.5 CPU / 512 MB |
 | `app` | Runtime image: API + SPA (+ worker from M4); starts after `migrate` succeeds | 1 CPU / 1 GB |

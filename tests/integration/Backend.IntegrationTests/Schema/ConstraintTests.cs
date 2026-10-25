@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
 using static WorkflowApp.Backend.IntegrationTests.Infrastructure.SeedIds;
@@ -12,6 +13,8 @@ public sealed class ConstraintTests(TestDatabase database) : IClassFixture<TestD
 {
     private const string ForeignKeyViolation = "23503";
     private const string UniqueViolation = "23505";
+    private const string CheckViolation = "23514";
+    private const string InsufficientPrivilege = "42501";
 
     private readonly Guid _acmeTicket = Guid.CreateVersion7();
     private readonly Guid _acmeEvent = Guid.CreateVersion7();
@@ -116,9 +119,59 @@ public sealed class ConstraintTests(TestDatabase database) : IClassFixture<TestD
     }
 
     [Fact]
+    public async Task Notification_work_cannot_reference_an_event_in_another_organization()
+    {
+        await AssertRejected(ForeignKeyViolation, $"""
+            INSERT INTO notification_work (id, org_id, event_id, recipient_id, state, attempts, next_attempt_at, created_at, updated_at)
+            VALUES ('{Guid.CreateVersion7()}', '{Globex}', '{_acmeEvent}', '{Gus}', 'pending', 0, now(), now(), now())
+            """);
+    }
+
+    [Fact]
+    public async Task Membership_role_outside_admin_and_member_is_rejected()
+    {
+        await AssertRejected(CheckViolation, $"UPDATE memberships SET role = 'owner' WHERE org_id = '{Acme}' AND user_id = '{Ben}'");
+    }
+
+    [Fact]
+    public async Task Notification_work_state_outside_the_lifecycle_is_rejected()
+    {
+        await AssertRejected(CheckViolation, $"""
+            INSERT INTO notification_work (id, org_id, event_id, recipient_id, state, attempts, next_attempt_at, created_at, updated_at)
+            VALUES ('{Guid.CreateVersion7()}', '{Acme}', '{_acmeEvent}', '{Ben}', 'bogus', 0, now(), now(), now())
+            """);
+    }
+
+    [Fact]
+    public async Task The_app_role_cannot_rewrite_the_migrations_history()
+    {
+        await AssertRejected(InsufficientPrivilege,
+            """INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion") VALUES ('99999999999999_Fake', '10.0.12')""");
+        await AssertRejected(InsufficientPrivilege, """DELETE FROM "__EFMigrationsHistory" """);
+    }
+
+    [Fact]
+    public async Task A_stale_ticket_version_fails_the_save_with_a_concurrency_exception()
+    {
+        await using var first = database.CreateAppContext();
+        await using var second = database.CreateAppContext();
+        var mine = await first.Tickets.SingleAsync(t => t.Id == _acmeTicket, TestContext.Current.CancellationToken);
+        var theirs = await second.Tickets.SingleAsync(t => t.Id == _acmeTicket, TestContext.Current.CancellationToken);
+
+        mine.Title = "First editor";
+        mine.Version++;
+        await first.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        theirs.Title = "Second editor";
+        theirs.Version++;
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("First editor", await database.ScalarAsync<string>($"SELECT title FROM tickets WHERE id = '{_acmeTicket}'"));
+    }
+
+    [Fact]
     public async Task Ticket_status_outside_the_workflow_is_rejected()
     {
-        await AssertRejected("23514", $"UPDATE tickets SET status = 'reopened' WHERE id = '{_acmeTicket}'");
+        await AssertRejected(CheckViolation, $"UPDATE tickets SET status = 'reopened' WHERE id = '{_acmeTicket}'");
     }
 
     private async Task AssertRejected(string sqlState, string sql)

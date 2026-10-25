@@ -34,6 +34,10 @@ and a version conflict is only ever reported to a caller who may see the resourc
 | `last_administrator` | 409 | The removal would leave the organization without an administrator. | M2 |
 | `invalid_transition` | 422 | The requested status change is not the single allowed forward step. | M3 |
 | `assignee_not_member` | 422 | The assignee is not a current member of the ticket's organization. | M3 |
-| `method_not_allowed` | 405 | The route exists but not for this HTTP method. | M1 |
+| `method_not_allowed` | 405 | The route exists but not for this HTTP method. The `Allow` header lists the supported methods. | M1 |
+| `payload_too_large` | 413 | The request body exceeds the server's limit. | M1 |
+| `unsupported_media_type` | 415 | The request body's content type is not accepted (the API takes `application/json`). | M1 |
+| `too_many_requests` | 429 | The request was rate limited. Retry after the `Retry-After` interval. | M1 |
+| `bad_request` | other 4xx | A client error without a more specific code above. Not retryable without changing the request. | M1 |
 | `retryable` | 503 | A transient failure: `/health/ready` could not reach the database, or a deadlock or serialization failure survived one server-side retry. Safe to retry. | M1 |
-| `internal_error` | 500 | An unexpected server error. The body never contains exception details; use `requestId` to find the log entry. | M1 |
+| `internal_error` | 500, other 5xx | An unexpected server error. The body never contains exception details; use `requestId` to find the log entry. | M1 |

@@ -43,6 +43,9 @@ public sealed class TestDatabase : IAsyncLifetime
     public AppDbContext CreateMigratorContext() =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(MigratorConnectionString).Options);
 
+    public AppDbContext CreateAppContext() =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(AppConnectionString).Options);
+
     private Task? _seeded;
 
     /// <summary>Seeds once per fixture, for test classes that only need the demo data to exist.</summary>

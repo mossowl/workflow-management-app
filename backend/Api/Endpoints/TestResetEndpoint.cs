@@ -6,7 +6,8 @@ namespace WorkflowApp.Api.Endpoints;
 
 /// <summary>
 /// <c>POST /api/test/reset</c> for browser tests (KTD17): deletes all application data and re-runs the demo seed.
-/// Mapped only when <c>Testing:ResetEndpoint</c> is true, which only test configurations set.
+/// Mapped only when <c>Testing:ResetEndpoint</c> is true and the environment is not Production; only test
+/// configurations set the key.
 /// </summary>
 public static class TestResetEndpoint
 {
@@ -22,23 +23,28 @@ public static class TestResetEndpoint
         "memberships", "organizations", "user_sessions", "user_tokens", "user_logins", "user_claims", "users",
     ];
 
+    // Serializes concurrent resets, e.g. from the app and app-short-session instances sharing one database.
+    // The key is an arbitrary constant reserved for this lock.
+    private const string TakeResetLock = "SELECT pg_advisory_xact_lock(7234813960547132261)";
+
     private static readonly string DeleteAll = string.Concat(DeletedTables.Select(table => $"DELETE FROM {table};"));
 
-    public static void MapTestResetEndpoint(this IEndpointRouteBuilder api, IConfiguration configuration)
+    public static void MapTestResetEndpoint(this IEndpointRouteBuilder api, IConfiguration configuration, IHostEnvironment environment)
     {
-        if (!configuration.GetValue<bool>(EnabledKey))
+        if (!configuration.GetValue<bool>(EnabledKey) || environment.IsProduction())
         {
             return;
         }
 
         api.MapPost("/test/reset", async (AppDbContext db, DemoSeed seed, CancellationToken cancellationToken) =>
         {
-            await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
-            {
-                await db.Database.ExecuteSqlRawAsync(DeleteAll, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            }
+            // Delete and re-seed in one transaction, so a failed seed leaves the previous data rather than none.
+            // The seed's UserManager shares this scoped DbContext, so its writes join the transaction.
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await db.Database.ExecuteSqlRawAsync(TakeResetLock, cancellationToken);
+            await db.Database.ExecuteSqlRawAsync(DeleteAll, cancellationToken);
             await seed.RunAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return Results.NoContent();
         });
     }

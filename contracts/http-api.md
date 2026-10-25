@@ -31,8 +31,9 @@ later than M1 is the agreed contract, not yet an implemented endpoint.
 | `GET /health/live` | Process is up. Never touches the database. | 200 | M1 |
 | `GET /health/ready` | Process is up and the database answers. Otherwise 503 problem `retryable`. | 200 | M1 |
 | `GET /api/*` (unknown) | Problem 404 `not_found`, never the SPA shell. | — | M1 |
-| `GET /*` (non-API, non-file) | The SPA's `index.html`, so client routes deep-link. | 200 | M1 |
-| `POST /api/test/reset` | Test-only. Mapped only when `Testing:ResetEndpoint` is true; otherwise 404. Deletes all application data and re-runs the demo seed. | 204 | M1 |
+| `GET`/`HEAD /*` (non-API, no file extension) | The SPA's `index.html`, so client routes deep-link. | 200 | M1 |
+| any `/api` route, wrong method | Problem 405 `method_not_allowed` with an `Allow` header. | — | M1 |
+| `POST /api/test/reset` | Test-only. Mapped only when `Testing:ResetEndpoint` is true and the environment is not Production; otherwise 404. Deletes all application data and re-runs the demo seed in one transaction. | 204 | M1 |
 | `GET /api/session/antiforgery` | Issues the `XSRF-TOKEN` cookie. | 204 | M2 |
 | `POST /api/session` | `{ userName, password }`. Wrong password, unknown user and lockout all return the same 400 `invalid_credentials`. | 200 user | M2 |
 | `GET /api/session` | Current user, or 401. | 200 user | M2 |

@@ -24,7 +24,7 @@ services:
       # Integration tests create and drop their own databases (KTD16) with the migrator role.
       TEST_DB_ADMIN_CONNECTION: "Host=db;Port=5432;Database=workflow;Username=wma_migrator;Password=${MIGRATOR_DB_PASSWORD:?set in .env}"
       TEST_DB_APP_PASSWORD: "${APP_DB_PASSWORD:?set in .env}"
-    cpus: "2"
+    cpus: "1.5"
     mem_limit: 3g
     networks: [default]
 
@@ -57,7 +57,10 @@ services:
     image: jh-workflow-management-app-migrator:local
     labels: *labels
     user: *host-user
-    command: ["--connection", "Host=db;Port=5432;Database=workflow;Username=wma_migrator;Password=${MIGRATOR_DB_PASSWORD:?set in .env};GSS Encryption Mode=Disable"]
+    command: ["--connection", "Host=db;Port=5432;Database=workflow;Username=wma_migrator;Password=${MIGRATOR_DB_PASSWORD:?set in .env}"]
+    environment:
+      # The bundle builds its own connection, so GSS is disabled here rather than in code (decision 0002).
+      PGGSSENCMODE: disable
     depends_on:
       db:
         condition: service_healthy
@@ -75,7 +78,7 @@ services:
     labels: *labels
     user: *host-user
     environment:
-      ConnectionStrings__Workflow: "Host=db;Port=5432;Database=workflow;Username=wma_app;Password=${APP_DB_PASSWORD:?set in .env};GSS Encryption Mode=Disable"
+      ConnectionStrings__Workflow: "Host=db;Port=5432;Database=workflow;Username=wma_app;Password=${APP_DB_PASSWORD:?set in .env}"
     ports:
       - "127.0.0.1:${APP_PORT:-8280}:8080"
     depends_on:

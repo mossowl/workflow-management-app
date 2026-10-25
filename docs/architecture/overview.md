@@ -89,8 +89,15 @@ Recorded here so the team-lead checkpoint can review them.
 - **Request ID = `HttpContext.TraceIdentifier`.** ASP.NET Core already puts it in every log line's `RequestId`
   scope, so the header, problem body and logs agree without a second identifier. It is generated server-side;
   a client-supplied `X-Request-Id` is ignored.
-- **Unknown `/api` routes** get a problem 404 from a catch-all in the `/api` group; everything else that is not a
-  file falls back to `index.html`.
+- **Unknown `/api` routes and the SPA fallback are middleware, not fallback endpoints.** After routing, a request
+  under `/api` with no endpoint gets a problem 404; any other unhandled GET/HEAD without a file extension gets
+  `index.html`. A fallback endpoint would outrank the router's 405 for a known route called with the wrong method.
+- **Problem codes by class.** Unmapped 4xx statuses get `bad_request` and unmapped 5xx get `internal_error`, so
+  a client error is never reported as a server error.
+- **Test reset endpoint** is mapped only when `Testing:ResetEndpoint` is true and the environment is not
+  Production. It deletes and re-seeds in one transaction under a PostgreSQL advisory lock.
+- **Migrations history** is writable only by the migrator role (migration `RevokeAppWritesOnMigrationsHistory`).
+- **GSS encryption is disabled** for database connections; see `docs/decisions/0002-gss-encryption-disabled.md`.
 - **Health.** `/health/ready` runs one `SELECT 1` with a 3-second timeout and answers 503 problem `retryable`
   when it fails; `/health/live` touches nothing. The Docker healthcheck calls `/health/ready` through the app's
   own `healthcheck` subcommand.

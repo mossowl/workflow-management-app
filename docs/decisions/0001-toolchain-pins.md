@@ -14,9 +14,10 @@ multi-platform index digest it resolved to on 2026-10-11, so a rebuild cannot si
 | `migrator` | `mcr.microsoft.com/dotnet/runtime-deps:10.0.12-noble` | `sha256:12dd273c196e92aa91542749b8df0996f497f812811abba9e6613b484f681dd0` |
 | `node` (Node binary for `dev`), `frontend-build` | `node:24.21.0-bookworm-slim` | `sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20` |
 | `db` | `postgres:18.6-bookworm` | `sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c` |
+| M1 browser check (U11 `e2e` service later) | `mcr.microsoft.com/playwright:v1.64.0-noble` | `sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f` |
 
-Not yet pinned, because their units come later: the Playwright image (`mcr.microsoft.com/playwright:v1.64.0-noble`, U11)
-and `grafana/k6` (U17). They are added here with digests when those services are added to `compose.yaml`.
+The Playwright image is not yet a compose service; M1 used it once, directly, for the browser check in
+`docs/evidence/m1.md`. `grafana/k6` is pinned in U17 when its service is added.
 
 The `migrator` stage uses `runtime-deps` rather than `aspnet` because the EF bundle is self-contained (KTD2).
 
