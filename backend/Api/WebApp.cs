@@ -1,5 +1,10 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using WorkflowApp.Api.Auth;
 using WorkflowApp.Api.Diagnostics;
 using WorkflowApp.Api.Endpoints;
+using WorkflowApp.Application;
+using WorkflowApp.Application.Memberships;
 
 namespace WorkflowApp.Api;
 
@@ -10,16 +15,28 @@ public static class WebApp
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.Services.AddWorkflowCore(builder.Configuration);
+        builder.Services.AddWorkflowAuth(builder.Configuration);
+        builder.Services.AddScoped<RemoveMember>();
+        // Enums travel as their snake_case names, the same values the database stores ("in_progress", "admin").
+        builder.Services.ConfigureHttpJsonOptions(json =>
+            json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
         builder.Services.AddWorkflowProblemDetails();
         builder.Services.AddWorkflowHealthChecks();
 
         var app = builder.Build();
 
         app.UseRequestId();
-        app.UseExceptionHandler();
+        app.UseExceptionHandler(new ExceptionHandlerOptions
+        {
+            StatusCodeSelector = exception => exception is TransientDatabaseException
+                ? StatusCodes.Status503ServiceUnavailable
+                : StatusCodes.Status500InternalServerError,
+        });
         app.UseStatusCodePages();
         app.UseStaticFiles();
         app.UseRouting();
+        app.UseAuthentication();
+        app.UseAuthorization();
         // Unknown /api routes are API 404s, never the SPA shell. This runs after routing rather than as a
         // fallback endpoint, so a known route called with the wrong method keeps the router's 405.
         app.Use((context, next) => context.GetEndpoint() is null && context.Request.Path.StartsWithSegments("/api")
@@ -42,6 +59,9 @@ public static class WebApp
         app.MapWorkflowHealthChecks();
 
         var api = app.MapGroup("/api");
+        api.MapSessionEndpoints();
+        api.MapOrganizationEndpoints();
+        // Test-only, and without anti-forgery: the browser-test runner resets data without a session.
         api.MapTestResetEndpoint(app.Configuration, app.Environment);
         return app;
     }

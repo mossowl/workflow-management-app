@@ -392,7 +392,10 @@
         }
       },
       "WorkflowApp.Application": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "WorkflowApp.Persistence": "[1.0.0, )"
+        }
       },
       "WorkflowApp.Notifications": {
         "type": "Project",

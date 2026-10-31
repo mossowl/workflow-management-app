@@ -79,6 +79,8 @@ services:
     user: *host-user
     environment:
       ConnectionStrings__Workflow: "Host=db;Port=5432;Database=workflow;Username=wma_app;Password=${APP_DB_PASSWORD:?set in .env}"
+      # Plain HTTP on the compose network (KTD4); a deployment behind TLS keeps the default, Always.
+      Session__CookieSecurePolicy: SameAsRequest
     ports:
       - "127.0.0.1:${APP_PORT:-8280}:8080"
     depends_on:
