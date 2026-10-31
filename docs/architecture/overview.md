@@ -104,7 +104,7 @@ Recorded here so the team-lead checkpoint can review them.
 - **Session expiry is enforced in the session store**, not in a cookie `OnValidatePrincipal` hook. Retrieving a
   ticket rejects (and deletes) a session idle longer than `Session:IdleTimeout` or older than
   `Session:AbsoluteLifetime`, and refreshes `last_seen_at` at most once per tenth of the idle window. The cookie only
-  carries the session key, so the observable behavior is the one KTD4 describes.
+  carries the session key, so the observable behavior is the one KTD4 describes. Because `last_seen_at` can lag real activity by up to a tenth of the window, the effective idle timeout is 27–30 minutes under the 30-minute setting.
 - **Anti-forgery cookies:** the readable request token is `XSRF-TOKEN`; the framework's paired cookie is
   `wma_antiforgery` (HttpOnly, `SameSite=Strict`). The session cookie is `wma_session`.
 - **Filter order inside organization routes:** membership resolution runs before anti-forgery validation, so a
@@ -117,7 +117,7 @@ Recorded here so the team-lead checkpoint can review them.
 - **A removed member's sessions stay valid**; every organization route rechecks membership, so their next request
   to that organization is the non-disclosing 404 while their other organizations keep working.
 - **Expired session rows are deleted when next presented**, and an hourly `SessionPurgeService` deletes abandoned
-  ones (indexed on `last_seen_at` and `issued_at`; decided by team lead (autonomous)).
+  ones (indexed on `last_seen_at` and `issued_at`; decided by team lead (autonomous)). Each instance purges with its own limits, so instances sharing a database must share session settings. In the `e2e` profile, `app-short-session` (20 s idle) would delete `app-e2e` sessions idle for more than 20 s on its first hourly tick. That is harmless for runs shorter than an hour.
 - **Unknown-user sign-in does no password hashing**, so its response time differs from a wrong password. The
   bodies are identical; timing-based user enumeration is accepted for the demo bootstrap's fixed accounts.
 - **Health.** `/health/ready` runs one `SELECT 1` with a 3-second timeout and answers 503 problem `retryable`
