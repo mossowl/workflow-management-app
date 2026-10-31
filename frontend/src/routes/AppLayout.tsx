@@ -1,0 +1,101 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { Link, NavLink, Outlet, useNavigate, useParams } from "react-router";
+import { api, refreshAntiforgeryToken } from "../api/client";
+import { apiEvents, fetchOrganizations, queryKeys, subscribe, useOrganizations, useSessionUser } from "../api/queries";
+import type { Organization } from "../api/types";
+import { Notice } from "../components/Notice";
+import { OrgSwitcher } from "../components/OrgSwitcher";
+import { RetryableError } from "../components/RetryableError";
+
+/** The frame of every organization screen: always names the current organization (R20). */
+export function AppLayout() {
+  const { orgId = "" } = useParams();
+  const organizations = useOrganizations();
+  const user = useSessionUser().data;
+  useAccessLossHandling(orgId);
+  const signOut = useSignOut();
+
+  if (organizations.isPending) {
+    return <p className="loading">Loading…</p>;
+  }
+  if (organizations.isError) {
+    return <RetryableError error={organizations.error} onRetry={() => organizations.refetch()} what="your organizations" />;
+  }
+  const org = organizations.data.find((o) => o.id === orgId);
+  if (!org) {
+    return (
+      <main className="narrow">
+        <h1>Organization not found</h1>
+        <p>It doesn't exist, or you don't have access to it.</p>
+        <Link to="/">Choose an organization</Link>
+      </main>
+    );
+  }
+
+  return (
+    <>
+      <header className="app-header">
+        <p className="current-org">
+          Organization: <strong>{org.name}</strong>
+        </p>
+        {organizations.data.length > 1 && <OrgSwitcher organizations={organizations.data} current={org} />}
+        <nav aria-label={`${org.name} sections`}>
+          <NavLink end to={`/orgs/${org.id}`}>
+            Tickets
+          </NavLink>
+          <NavLink to={`/orgs/${org.id}/members`}>Members</NavLink>
+        </nav>
+        <p className="signed-in-as">Signed in as {user?.displayName}</p>
+        <button type="button" onClick={signOut}>
+          Sign out
+        </button>
+      </header>
+      <main>
+        <Notice />
+        <Outlet context={org satisfies Organization} />
+      </main>
+    </>
+  );
+}
+
+/**
+ * An org-scoped 404 can mean the resource is gone or that the caller lost access. Re-read the organization list to
+ * tell them apart (KTD15); on revocation drop that organization's cached data and explain why on the picker (R10).
+ */
+function useAccessLossHandling(orgId: string) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  useEffect(
+    () =>
+      subscribe(apiEvents.orgNotFound, async (failedOrgId) => {
+        if (failedOrgId !== orgId) {
+          return;
+        }
+        const before = queryClient.getQueryData<Organization[]>(queryKeys.organizations);
+        const after = await queryClient.fetchQuery({ queryKey: queryKeys.organizations, queryFn: fetchOrganizations, staleTime: 0 });
+        if (after.some((o) => o.id === orgId)) {
+          return;
+        }
+        const name = before?.find((o) => o.id === orgId)?.name ?? "that organization";
+        queryClient.removeQueries({ queryKey: ["org", orgId] });
+        navigate("/", { replace: true, state: { notice: `You no longer have access to ${name}.` } });
+      }),
+    [orgId, queryClient, navigate],
+  );
+}
+
+function useSignOut() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  return async () => {
+    try {
+      await api("/api/session", { method: "DELETE" });
+    } catch {
+      // Already signed out or expired: the outcome is the same.
+    }
+    queryClient.clear();
+    await refreshAntiforgeryToken();
+    navigate("/sign-in", { replace: true });
+  };
+}

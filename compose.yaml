@@ -90,6 +90,68 @@ services:
     mem_limit: 1g
     networks: [default]
 
+  # Browser-test profile (KTD17). The plain `app` never enables the reset endpoint; these two instances do.
+  # Browsers reach them only through the aliases: `app` and `dev` are HSTS-preloaded TLDs that Chromium forces to HTTPS.
+  app-e2e:
+    image: jh-workflow-management-app:local
+    profiles: [e2e]
+    labels: *labels
+    user: *host-user
+    environment: &e2e-app-environment
+      ConnectionStrings__Workflow: "Host=db;Port=5432;Database=workflow;Username=wma_app;Password=${APP_DB_PASSWORD:?set in .env}"
+      Session__CookieSecurePolicy: SameAsRequest
+      Testing__ResetEndpoint: "true"
+      ASPNETCORE_ENVIRONMENT: E2E
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    cpus: "1"
+    mem_limit: 1g
+    networks:
+      default:
+        aliases: [wma-web]
+
+  app-short-session:
+    image: jh-workflow-management-app:local
+    profiles: [e2e]
+    labels: *labels
+    user: *host-user
+    environment:
+      <<: *e2e-app-environment
+      Session__IdleTimeout: "00:00:20"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    cpus: "0.5"
+    mem_limit: 512m
+    networks:
+      default:
+        aliases: [wma-short]
+
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+    profiles: [e2e]
+    labels: *labels
+    user: *host-user
+    working_dir: /workspace/tests/e2e
+    volumes:
+      - .:/workspace
+      - npm-cache:/cache/npm
+    environment:
+      HOME: /tmp
+      npm_config_cache: /cache/npm
+      BASE_URL: http://wma-web:8080
+      SHORT_SESSION_URL: http://wma-short:8080
+    command: ["bash", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+    depends_on:
+      app-e2e:
+        condition: service_healthy
+      app-short-session:
+        condition: service_healthy
+    cpus: "1"
+    mem_limit: 2g
+    networks: [default]
+
 networks:
   default:
     labels: *labels

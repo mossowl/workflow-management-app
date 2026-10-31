@@ -63,8 +63,24 @@ schema-owning `wma_migrator` role, and the app connects as the DML-only `wma_app
 | `db` | PostgreSQL 18, data volume at `/var/lib/postgresql` | 0.5 CPU / 768 MB |
 | `migrate` | One-shot EF migrations bundle; runs after `db` is healthy | 0.5 CPU / 512 MB |
 | `app` | Runtime image: API + SPA (+ worker from M4); starts after `migrate` succeeds | 1 CPU / 1 GB |
+| `app-e2e` (profile `e2e`) | Same image with the test reset endpoint enabled; network alias `wma-web` | 1 CPU / 1 GB |
+| `app-short-session` (profile `e2e`) | Same, with a 20-second idle timeout for session-expiry specs; alias `wma-short` | 0.5 CPU / 512 MB |
+| `e2e` (profile `e2e`) | Pinned Playwright image running `tests/e2e` against the two aliases | 1 CPU / 2 GB |
 
-The `e2e`, `app-short-session` and `k6` services are added with the units that use them (U6, U11, U17).
+The `k6` service is added with U17. Stop `dev` and `app` before browser runs so the track stays near 3 CPUs.
+
+### Browser tests
+
+```sh
+docker compose build app migrate
+docker compose --profile e2e up -d --wait app-e2e app-short-session
+docker compose --profile e2e run --rm e2e      # npm ci, then npx playwright test
+docker compose --profile e2e stop
+```
+
+Browsers must reach the app through the `wma-web` / `wma-short` aliases, never `http://app:8080`: Chromium treats
+`app` and `dev` as HSTS-preloaded TLDs and forces HTTPS
+(`docs/solutions/test-failures/chromium-hsts-preload-breaks-compose-host-app.md`).
 
 ### Cleanup
 

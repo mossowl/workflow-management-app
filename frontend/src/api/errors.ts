@@ -1,0 +1,25 @@
+/** An RFC 9457 problem from the API (contracts/errors.md). Code on `code`, never on `title`. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly requestId: string | undefined,
+    readonly errors: Record<string, string[]> = {},
+  ) {
+    super(`${status} ${code}`);
+    this.name = "ApiError";
+  }
+}
+
+export function isApiError(error: unknown, status?: number): error is ApiError {
+  return error instanceof ApiError && (status === undefined || error.status === status);
+}
+
+export async function toApiError(response: Response): Promise<ApiError> {
+  const body = (await response.json().catch(() => ({}))) as {
+    code?: string;
+    requestId?: string;
+    errors?: Record<string, string[]>;
+  };
+  return new ApiError(response.status, body.code ?? "unknown", body.requestId ?? undefined, body.errors);
+}

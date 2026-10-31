@@ -98,6 +98,28 @@ Recorded here so the team-lead checkpoint can review them.
   Production. It deletes and re-seeds in one transaction under a PostgreSQL advisory lock.
 - **Migrations history** is writable only by the migrator role (migration `RevokeAppWritesOnMigrationsHistory`).
 - **GSS encryption is disabled** for database connections; see `docs/decisions/0002-gss-encryption-disabled.md`.
+
+## Decisions made while implementing M2
+
+- **Session expiry is enforced in the session store**, not in a cookie `OnValidatePrincipal` hook. Retrieving a
+  ticket rejects (and deletes) a session idle longer than `Session:IdleTimeout` or older than
+  `Session:AbsoluteLifetime`, and refreshes `last_seen_at` at most once per tenth of the idle window. The cookie only
+  carries the session key, so the observable behavior is the one KTD4 describes.
+- **Anti-forgery cookies:** the readable request token is `XSRF-TOKEN`; the framework's paired cookie is
+  `wma_antiforgery` (HttpOnly, `SameSite=Strict`). The session cookie is `wma_session`.
+- **Filter order inside organization routes:** membership resolution runs before anti-forgery validation, so a
+  non-member gets the 404 ahead of a 400 (KTD10 precedence).
+- **The test reset endpoint skips anti-forgery.** It is test-only, never mapped in Production, and the browser
+  runner calls it without a session.
+- **Browser-test app instances** are separate compose services (`app-e2e`, `app-short-session`) so the plain `app`
+  never enables the reset endpoint. They are reached through the `wma-web` and `wma-short` aliases.
+- **Enums in JSON** use their snake_case names, the same strings the database stores (`admin`, `in_progress`).
+- **A removed member's sessions stay valid**; every organization route rechecks membership, so their next request
+  to that organization is the non-disclosing 404 while their other organizations keep working.
+- **Expired session rows are deleted when next presented**; sessions that are never presented again remain until a
+  cleanup job exists (not built; the table only grows with sign-ins).
+- **Unknown-user sign-in does no password hashing**, so its response time differs from a wrong password. The
+  bodies are identical; timing-based user enumeration is accepted for the demo bootstrap's fixed accounts.
 - **Health.** `/health/ready` runs one `SELECT 1` with a 3-second timeout and answers 503 problem `retryable`
   when it fails; `/health/live` touches nothing. The Docker healthcheck calls `/health/ready` through the app's
   own `healthcheck` subcommand.

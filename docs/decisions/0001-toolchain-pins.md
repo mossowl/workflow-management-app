@@ -14,10 +14,9 @@ multi-platform index digest it resolved to on 2026-10-11, so a rebuild cannot si
 | `migrator` | `mcr.microsoft.com/dotnet/runtime-deps:10.0.12-noble` | `sha256:12dd273c196e92aa91542749b8df0996f497f812811abba9e6613b484f681dd0` |
 | `node` (Node binary for `dev`), `frontend-build` | `node:24.21.0-bookworm-slim` | `sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20` |
 | `db` | `postgres:18.6-bookworm` | `sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c` |
-| M1 browser check (U11 `e2e` service later) | `mcr.microsoft.com/playwright:v1.64.0-noble` | `sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f` |
+| `e2e` service (browser tests) | `mcr.microsoft.com/playwright:v1.64.0-noble` | `sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f` |
 
-The Playwright image is not yet a compose service; M1 used it once, directly, for the browser check in
-`docs/evidence/m1.md`. `grafana/k6` is pinned in U17 when its service is added.
+`grafana/k6` is pinned in U17 when its service is added.
 
 The `migrator` stage uses `runtime-deps` rather than `aspnet` because the EF bundle is self-contained (KTD2).
 
@@ -51,5 +50,13 @@ Exact versions; the lockfiles (`backend/*/packages.lock.json`, `tests/*/*/packag
 | `eslint` / `@eslint/js` / `typescript-eslint` / `eslint-plugin-react-hooks` | 10.12.0 / 10.0.1 / 8.71.1 / 7.1.1 | |
 | `@types/node` | 24.19.2 | matches the Node 24 runtime; types the Vite config |
 
-React Router, TanStack Query, Playwright and axe are added with the units that first use them (U6, U10, U11),
-at the versions KTD1 names.
+Added in M2 (U4–U6):
+
+| Package | Version | Note |
+|---|---|---|
+| `react-router` | 8.4.0 | data routes (`createBrowserRouter`) |
+| `@tanstack/react-query` | 5.104.2 | query keys start with `["org", orgId]` (KTD15) |
+| `@playwright/test` (in `tests/e2e`) | 1.64.0 | exactly matches the Playwright image tag |
+| `Microsoft.Extensions.TimeProvider.Testing` | 10.10.0 | `FakeTimeProvider` for session-expiry tests |
+
+axe is added with U11.

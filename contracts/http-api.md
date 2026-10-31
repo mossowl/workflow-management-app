@@ -10,7 +10,7 @@ later than M1 is the agreed contract, not yet an implemented endpoint.
 - **Request ID.** Every response carries `X-Request-Id`; error bodies repeat it as `requestId`.
 - **Timestamps.** ISO 8601 UTC, `Z` suffix, microsecond precision.
 - **IDs.** Opaque strings (UUIDv7 in practice). Clients must not parse them.
-- **Sessions.** An HttpOnly, `SameSite=Lax` cookie. `/api` never redirects: it returns 401 or 403.
+- **Sessions.** An HttpOnly, `SameSite=Lax` cookie named `wma_session` that carries only a server-side session key. `/api` never redirects: it returns 401 or 403.
 - **Anti-forgery.** `GET /api/session/antiforgery` sets a readable `XSRF-TOKEN` cookie. Every POST, PATCH and
   DELETE, sign-in included, sends it back as `X-XSRF-TOKEN`. Refetch after sign-in, after sign-out, and once
   after a 400 `antiforgery`.
@@ -33,8 +33,8 @@ later than M1 is the agreed contract, not yet an implemented endpoint.
 | `GET /api/*` (unknown) | Problem 404 `not_found`, never the SPA shell. | — | M1 |
 | `GET`/`HEAD /*` (non-API, no file extension) | The SPA's `index.html`, so client routes deep-link. | 200 | M1 |
 | any `/api` route, wrong method | Problem 405 `method_not_allowed` with an `Allow` header. | — | M1 |
-| `POST /api/test/reset` | Test-only. Mapped only when `Testing:ResetEndpoint` is true and the environment is not Production; otherwise 404. Deletes all application data and re-runs the demo seed in one transaction. | 204 | M1 |
-| `GET /api/session/antiforgery` | Issues the `XSRF-TOKEN` cookie. | 204 | M2 |
+| `POST /api/test/reset` | Test-only. Mapped only when `Testing:ResetEndpoint` is true and the environment is not Production; otherwise 404. Deletes all application data and re-runs the demo seed in one transaction. Exempt from anti-forgery (no session is involved). | 204 | M1 |
+| `GET /api/session/antiforgery` | Issues the readable `XSRF-TOKEN` cookie (plus the framework's HttpOnly `wma_antiforgery` cookie). | 204 | M2 |
 | `POST /api/session` | `{ userName, password }`. Wrong password, unknown user and lockout all return the same 400 `invalid_credentials`. | 200 user | M2 |
 | `GET /api/session` | Current user, or 401. | 200 user | M2 |
 | `DELETE /api/session` | Deletes the server-side session row; the old cookie stops working. | 204 | M2 |
