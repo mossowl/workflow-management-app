@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using WorkflowApp.Api.Auth;
 using WorkflowApp.Persistence.Seed;
 
 namespace WorkflowApp.Backend.IntegrationTests.Infrastructure;
@@ -60,9 +61,9 @@ public sealed class ApiSession
         {
             request.Content = JsonContent.Create(body);
         }
-        if ((token ?? Cookie("XSRF-TOKEN")) is { } value)
+        if ((token ?? Cookie(AntiforgeryFilter.TokenCookieName)) is { } value)
         {
-            request.Headers.Add("X-XSRF-TOKEN", value);
+            request.Headers.Add(AntiforgeryFilter.HeaderName, value);
         }
         return Client.SendAsync(request);
     }

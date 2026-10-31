@@ -37,7 +37,7 @@ public sealed class PostgresTicketStore(IServiceScopeFactory scopes, TimeProvide
 
     public async Task RenewAsync(string key, AuthenticationTicket ticket)
     {
-        if (!Guid.TryParse(key, out var id))
+        if (ParseKey(key) is not { } id)
         {
             return;
         }
@@ -48,15 +48,16 @@ public sealed class PostgresTicketStore(IServiceScopeFactory scopes, TimeProvide
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.Ticket, serialized));
     }
 
+    /// <summary>Runs on every authenticated request: one read, plus a write only when expiring or touching.</summary>
     public async Task<AuthenticationTicket?> RetrieveAsync(string key)
     {
-        if (!Guid.TryParse(key, out var id))
+        if (ParseKey(key) is not { } id)
         {
             return null;
         }
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var session = await db.UserSessions.SingleOrDefaultAsync(s => s.Id == id);
+        var session = await db.UserSessions.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id);
         if (session is null)
         {
             return null;
@@ -66,21 +67,23 @@ public sealed class PostgresTicketStore(IServiceScopeFactory scopes, TimeProvide
         var limits = options.CurrentValue;
         if (now - session.IssuedAt > limits.AbsoluteLifetime || now - session.LastSeenAt > limits.IdleTimeout)
         {
-            db.UserSessions.Remove(session);
-            await db.SaveChangesAsync();
+            await db.UserSessions.Where(s => s.Id == id).ExecuteDeleteAsync();
             return null;
         }
-        if (now - session.LastSeenAt >= limits.IdleTimeout / 10)
+        var touchBefore = now - limits.IdleTimeout / 10;
+        if (session.LastSeenAt <= touchBefore)
         {
-            session.LastSeenAt = now;
-            await db.SaveChangesAsync();
+            // Atomic and guarded, so concurrent requests on one session do not move last_seen_at backwards.
+            await db.UserSessions
+                .Where(s => s.Id == id && s.LastSeenAt <= touchBefore)
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.LastSeenAt, now));
         }
         return TicketSerializer.Default.Deserialize(session.Ticket);
     }
 
     public async Task RemoveAsync(string key)
     {
-        if (!Guid.TryParse(key, out var id))
+        if (ParseKey(key) is not { } id)
         {
             return;
         }
@@ -89,4 +92,22 @@ public sealed class PostgresTicketStore(IServiceScopeFactory scopes, TimeProvide
             .Where(s => s.Id == id)
             .ExecuteDeleteAsync();
     }
+
+    /// <summary>
+    /// Deletes sessions past either limit. Expired sessions are also deleted when next presented, but abandoned
+    /// ones never are, so a periodic purge keeps <c>user_sessions</c> bounded.
+    /// </summary>
+    public async Task<int> PurgeExpiredAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var limits = options.CurrentValue;
+        var idleBefore = now - limits.IdleTimeout;
+        var issuedBefore = now - limits.AbsoluteLifetime;
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().UserSessions
+            .Where(s => s.LastSeenAt < idleBefore || s.IssuedAt < issuedBefore)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private static Guid? ParseKey(string key) => Guid.TryParse(key, out var id) ? id : null;
 }

@@ -11,8 +11,8 @@ public sealed class RemoveMemberTests(TestDatabase database) : IClassFixture<Tes
 
     public async ValueTask InitializeAsync()
     {
-        _factory = new AppFactory(database.AppConnectionString, new Dictionary<string, string?> { ["Testing:ResetEndpoint"] = "true" });
-        Assert.Equal(HttpStatusCode.NoContent, (await _factory.CreateClient().PostAsync("/api/test/reset", null)).StatusCode);
+        _factory = AppFactory.WithResetEndpoint(database.AppConnectionString);
+        await _factory.ResetAsync();
     }
 
     public async ValueTask DisposeAsync() => await _factory.DisposeAsync();

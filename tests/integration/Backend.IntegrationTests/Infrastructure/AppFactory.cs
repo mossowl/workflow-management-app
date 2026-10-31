@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using WorkflowApp.Api.Endpoints;
 using WorkflowApp.Persistence;
 
 namespace WorkflowApp.Backend.IntegrationTests.Infrastructure;
@@ -19,5 +20,15 @@ public sealed class AppFactory(
             builder.UseSetting(key, value);
         }
         configure?.Invoke(builder);
+    }
+
+    public static AppFactory WithResetEndpoint(string connectionString) =>
+        new(connectionString, new Dictionary<string, string?> { [TestResetEndpoint.EnabledKey] = "true" });
+
+    /// <summary>Restores the demo seed through the test reset endpoint (factory must enable it).</summary>
+    public async Task ResetAsync()
+    {
+        var response = await CreateClient().PostAsync("/api/test/reset", null);
+        Assert.Equal(System.Net.HttpStatusCode.NoContent, response.StatusCode);
     }
 }

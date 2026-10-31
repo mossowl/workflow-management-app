@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate, useParams } from "react-router";
 import { api, refreshAntiforgeryToken } from "../api/client";
-import { apiEvents, fetchOrganizations, queryKeys, subscribe, useOrganizations, useSessionUser } from "../api/queries";
+import { apiEvents, organizationsQuery, queryKeys, subscribe, useOrganizations, useSessionUser } from "../api/queries";
 import type { Organization } from "../api/types";
 import { Notice } from "../components/Notice";
 import { OrgSwitcher } from "../components/OrgSwitcher";
@@ -73,7 +73,7 @@ function useAccessLossHandling(orgId: string) {
           return;
         }
         const before = queryClient.getQueryData<Organization[]>(queryKeys.organizations);
-        const after = await queryClient.fetchQuery({ queryKey: queryKeys.organizations, queryFn: fetchOrganizations, staleTime: 0 });
+        const after = await queryClient.fetchQuery({ ...organizationsQuery, staleTime: 0 });
         if (after.some((o) => o.id === orgId)) {
           return;
         }

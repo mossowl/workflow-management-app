@@ -22,6 +22,9 @@ internal sealed class UserSessionConfiguration : IEntityTypeConfiguration<UserSe
     public void Configure(EntityTypeBuilder<UserSession> session)
     {
         session.ToTable("user_sessions");
+        // The expiry purge filters on either timestamp.
+        session.HasIndex(s => s.LastSeenAt);
+        session.HasIndex(s => s.IssuedAt);
         session.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
-import { apiEvents, queryKeys, subscribe, useSessionUser } from "../api/queries";
+import { apiEvents, queryKeys, startSession, subscribe, useSessionUser } from "../api/queries";
 import { RetryableError } from "../components/RetryableError";
 import { SignInForm } from "../components/SignInForm";
+import { useFocusOnMount } from "../components/useFocusOnMount";
 
 /**
  * The signed-in area. Without a session it sends the user to sign in and back. When a session ends mid-use (any
@@ -36,8 +37,7 @@ export function RequireSession() {
 function SignInAgainPanel({ previousUserId, onDone }: { previousUserId: string; onDone: () => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  const heading = useFocusOnMount<HTMLHeadingElement>();
 
   return (
     <section className="panel" aria-labelledby="sign-in-again-heading">
@@ -54,8 +54,7 @@ function SignInAgainPanel({ previousUserId, onDone }: { previousUserId: string; 
             void queryClient.invalidateQueries();
           } else {
             // A different person signed in: nothing of the previous user's may remain on screen.
-            queryClient.clear();
-            queryClient.setQueryData(queryKeys.session, user);
+            startSession(queryClient, user);
             navigate("/", { replace: true });
           }
         }}

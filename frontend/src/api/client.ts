@@ -1,7 +1,8 @@
-import { toApiError } from "./errors";
+import { errorCodes, toApiError } from "./errors";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const TOKEN_COOKIE = "XSRF-TOKEN";
+const TOKEN_HEADER = "X-XSRF-TOKEN";
 
 export interface ApiRequest {
   method?: string;
@@ -19,12 +20,12 @@ export async function api<T = void>(path: string, request: ApiRequest = {}): Pro
     await refreshAntiforgeryToken();
   }
 
-  let response = await send(path, method, request.body, unsafe);
+  let response = await send(path, method, request.body);
   if (unsafe && response.status === 400) {
     const error = await toApiError(response.clone());
-    if (error.code === "antiforgery") {
+    if (error.code === errorCodes.antiforgery) {
       await refreshAntiforgeryToken();
-      response = await send(path, method, request.body, unsafe);
+      response = await send(path, method, request.body);
     }
   }
 
@@ -47,14 +48,14 @@ export function safeReturnUrl(value: string | null | undefined): string {
   return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/";
 }
 
-function send(path: string, method: string, body: unknown, unsafe: boolean): Promise<Response> {
+function send(path: string, method: string, body: unknown): Promise<Response> {
   const headers = new Headers({ Accept: "application/json" });
   if (body !== undefined) {
     headers.set("Content-Type", "application/json");
   }
-  const token = unsafe ? readCookie(TOKEN_COOKIE) : undefined;
+  const token = UNSAFE_METHODS.has(method) ? readCookie(TOKEN_COOKIE) : undefined;
   if (token !== undefined) {
-    headers.set("X-XSRF-TOKEN", token);
+    headers.set(TOKEN_HEADER, token);
   }
   return fetch(path, {
     method,

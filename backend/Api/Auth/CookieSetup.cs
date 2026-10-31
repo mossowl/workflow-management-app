@@ -18,13 +18,14 @@ public static class CookieSetup
     {
         services.Configure<SessionSettings>(configuration.GetSection(SessionSettings.SectionName));
         services.AddSingleton<PostgresTicketStore>();
+        services.AddHostedService<SessionPurgeService>();
 
         // Keys live in the database, so a restarted container can still read existing session cookies (R26).
         services.AddDataProtection().SetApplicationName(ApplicationName).PersistKeysToDbContext<AppDbContext>();
 
         services.AddIdentityCore<AppUser>(identity =>
         {
-            // Identity's default lockout: 5 failures lock the account for 5 minutes.
+            // Equal to Identity's defaults, and explicit on purpose: the plan pins 5 failures and a 5-minute lockout (R5).
             identity.Lockout.MaxFailedAccessAttempts = 5;
             identity.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
         }).AddSignInManager();

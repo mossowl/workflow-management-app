@@ -15,7 +15,7 @@ public sealed class RemovalConcurrencyTests(TestDatabase database) : IClassFixtu
     [Fact]
     public async Task Two_administrators_removing_each_other_give_one_success_and_one_404()
     {
-        await using var factory = CreateFactory();
+        await using var factory = AppFactory.WithResetEndpoint(database.AppConnectionString);
 
         for (var round = 0; round < Rounds; round++)
         {
@@ -35,7 +35,7 @@ public sealed class RemovalConcurrencyTests(TestDatabase database) : IClassFixtu
     [Fact]
     public async Task Two_administrators_removing_themselves_give_one_success_and_one_last_administrator_409()
     {
-        await using var factory = CreateFactory();
+        await using var factory = AppFactory.WithResetEndpoint(database.AppConnectionString);
 
         for (var round = 0; round < Rounds; round++)
         {
@@ -54,12 +54,10 @@ public sealed class RemovalConcurrencyTests(TestDatabase database) : IClassFixtu
         }
     }
 
-    private AppFactory CreateFactory() =>
-        new(database.AppConnectionString, new Dictionary<string, string?> { ["Testing:ResetEndpoint"] = "true" });
 
     private async Task ResetWithTwoAcmeAdministratorsAsync(AppFactory factory)
     {
-        Assert.Equal(HttpStatusCode.NoContent, (await factory.CreateClient().PostAsync("/api/test/reset", null)).StatusCode);
+        await factory.ResetAsync();
         await database.ExecuteAsync($"UPDATE memberships SET role = 'admin' WHERE org_id = '{Acme}' AND user_id = '{Ben}'");
     }
 }

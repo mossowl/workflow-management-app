@@ -592,6 +592,10 @@ namespace WorkflowApp.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("IssuedAt");
+
+                    b.HasIndex("LastSeenAt");
+
                     b.HasIndex("UserId");
 
                     b.ToTable("user_sessions", (string)null);

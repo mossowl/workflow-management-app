@@ -30,6 +30,15 @@ public sealed partial class ErrorCodesContractTests
     }
 
     [Fact]
+    public void Every_named_code_constant_is_documented()
+    {
+        var documented = DocumentedCodes();
+        var constants = typeof(ErrorCodes).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!);
+
+        Assert.All(constants, code => Assert.Contains(code, documented));
+    }
+
+    [Fact]
     public void Generic_fallback_codes_are_documented()
     {
         var documented = DocumentedCodes();

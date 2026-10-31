@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WorkflowApp.Api.Auth;
+using WorkflowApp.Api.Diagnostics;
 using WorkflowApp.Application.Memberships;
 using WorkflowApp.Persistence;
 using WorkflowApp.Persistence.Entities;
@@ -39,7 +40,7 @@ public static class OrganizationEndpoints
 
     private static Task<List<MemberView>> ListMembersAsync(HttpContext http, AppDbContext db)
     {
-        var orgId = http.OrgScope().OrgId;
+        var orgId = http.GetOrgScope().OrgId;
         return (
             from m in db.Memberships
             join u in db.Users on m.UserId equals u.Id
@@ -50,7 +51,7 @@ public static class OrganizationEndpoints
 
     private static async Task<IResult> RemoveMemberAsync(Guid user, HttpContext http, RemoveMember removeMember)
     {
-        var scope = http.OrgScope();
+        var scope = http.GetOrgScope();
         if (scope.Role != MembershipRole.Admin)
         {
             return Results.Problem(statusCode: StatusCodes.Status403Forbidden);
@@ -59,10 +60,8 @@ public static class OrganizationEndpoints
         {
             RemoveMemberOutcome.Removed => Results.NoContent(),
             RemoveMemberOutcome.Forbidden => Results.Problem(statusCode: StatusCodes.Status403Forbidden),
-            RemoveMemberOutcome.LastAdministrator => Results.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "An organization must keep at least one administrator.",
-                extensions: new Dictionary<string, object?> { ["code"] = "last_administrator" }),
+            RemoveMemberOutcome.LastAdministrator => ErrorCodes.Problem(
+                StatusCodes.Status409Conflict, ErrorCodes.LastAdministrator, "An organization must keep at least one administrator."),
             _ => Results.Problem(statusCode: StatusCodes.Status404NotFound),
         };
     }

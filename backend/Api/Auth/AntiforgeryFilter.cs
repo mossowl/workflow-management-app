@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.Extensions.Options;
+using WorkflowApp.Api.Diagnostics;
 using WorkflowApp.Persistence.Sessions;
 
 namespace WorkflowApp.Api.Auth;
@@ -28,10 +29,7 @@ public static class AntiforgeryFilter
             }
             catch (AntiforgeryValidationException)
             {
-                return Results.Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "The anti-forgery token is missing or invalid.",
-                    extensions: new Dictionary<string, object?> { ["code"] = "antiforgery" });
+                return ErrorCodes.Problem(StatusCodes.Status400BadRequest, ErrorCodes.Antiforgery, "The anti-forgery token is missing or invalid.");
             }
             return await next(context);
         });
@@ -40,14 +38,14 @@ public static class AntiforgeryFilter
     public static IResult IssueToken(HttpContext http, IAntiforgery antiforgery, IOptions<SessionSettings> session)
     {
         var tokens = antiforgery.GetAndStoreTokens(http);
-        http.Response.Cookies.Append(TokenCookieName, tokens.RequestToken!, new CookieOptions
+        var cookie = new CookieBuilder
         {
             HttpOnly = false,
             SameSite = SameSiteMode.Strict,
             Path = "/",
-            Secure = session.Value.CookieSecurePolicy == CookieSecurePolicy.Always
-                || (session.Value.CookieSecurePolicy == CookieSecurePolicy.SameAsRequest && http.Request.IsHttps),
-        });
+            SecurePolicy = session.Value.CookieSecurePolicy,
+        };
+        http.Response.Cookies.Append(TokenCookieName, tokens.RequestToken!, cookie.Build(http));
         return Results.NoContent();
     }
 }

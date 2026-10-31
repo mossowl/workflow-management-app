@@ -5,6 +5,13 @@ public static class ErrorCodes
 {
     public const string GenericClientError = "bad_request";
     public const string GenericServerError = "internal_error";
+    public const string InvalidCredentials = "invalid_credentials";
+    public const string Antiforgery = "antiforgery";
+    public const string LastAdministrator = "last_administrator";
+
+    /// <summary>A problem with an explicit code, for failures whose status alone does not name them.</summary>
+    public static IResult Problem(int status, string code, string title) =>
+        Results.Problem(statusCode: status, title: title, extensions: new Dictionary<string, object?> { ["code"] = code });
 
     public static readonly IReadOnlyDictionary<int, string> ByStatus = new Dictionary<int, string>
     {

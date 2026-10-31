@@ -32,5 +32,5 @@ public static class OrgScopeFilter
             return await next(context);
         });
 
-    public static OrgScope OrgScope(this HttpContext http) => http.Features.Get<OrgScope>() ?? throw new InvalidOperationException("The endpoint is not in an organization-scoped group.");
+    public static OrgScope GetOrgScope(this HttpContext http) => http.Features.Get<OrgScope>() ?? throw new InvalidOperationException("The endpoint is not in an organization-scoped group.");
 }

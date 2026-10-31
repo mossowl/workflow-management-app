@@ -1,3 +1,10 @@
+/** Problem codes the client branches on (contracts/errors.md). */
+export const errorCodes = {
+  antiforgery: "antiforgery",
+  invalidCredentials: "invalid_credentials",
+  lastAdministrator: "last_administrator",
+} as const;
+
 /** An RFC 9457 problem from the API (contracts/errors.md). Code on `code`, never on `title`. */
 export class ApiError extends Error {
   constructor(

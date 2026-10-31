@@ -1,5 +1,7 @@
 using System.Net;
+using WorkflowApp.Api.Auth;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
+using WorkflowApp.Persistence.Seed;
 
 namespace WorkflowApp.Backend.IntegrationTests.Auth;
 
@@ -18,7 +20,7 @@ public sealed class AntiforgeryTests(TestDatabase database) : IClassFixture<Test
         var response = await session.GetAsync("/api/session/antiforgery");
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        var setCookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith("XSRF-TOKEN=", StringComparison.Ordinal));
+        var setCookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith($"{AntiforgeryFilter.TokenCookieName}=", StringComparison.Ordinal));
         Assert.DoesNotContain("httponly", setCookie, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -29,7 +31,7 @@ public sealed class AntiforgeryTests(TestDatabase database) : IClassFixture<Test
         var session = ApiSession.Create(factory);
         await session.FetchAntiforgeryAsync();
 
-        var response = await session.SendAsync(HttpMethod.Post, "/api/session", new { userName = "ada", password = "Demo-pass-1" }, token: "");
+        var response = await session.SendAsync(HttpMethod.Post, "/api/session", new { userName = "ada", password = DemoSeed.DemoPassword }, token: "");
 
         await AssertAntiforgeryRejectedAsync(response);
     }
@@ -41,7 +43,7 @@ public sealed class AntiforgeryTests(TestDatabase database) : IClassFixture<Test
         var ada = await ApiSession.SignedInAsync(factory, "ada");
         var ben = await ApiSession.SignedInAsync(factory, "ben");
 
-        var response = await ben.SendAsync(HttpMethod.Delete, "/api/session", token: ada.Cookie("XSRF-TOKEN"));
+        var response = await ben.SendAsync(HttpMethod.Delete, "/api/session", token: ada.Cookie(AntiforgeryFilter.TokenCookieName));
 
         await AssertAntiforgeryRejectedAsync(response);
     }
@@ -52,8 +54,8 @@ public sealed class AntiforgeryTests(TestDatabase database) : IClassFixture<Test
         await using var factory = new AppFactory(database.AppConnectionString);
         var session = ApiSession.Create(factory);
         await session.FetchAntiforgeryAsync();
-        var anonymousToken = session.Cookie("XSRF-TOKEN");
-        Assert.Equal(HttpStatusCode.OK, (await session.SendAsync(HttpMethod.Post, "/api/session", new { userName = "cy", password = "Demo-pass-1" })).StatusCode);
+        var anonymousToken = session.Cookie(AntiforgeryFilter.TokenCookieName);
+        Assert.Equal(HttpStatusCode.OK, (await session.SendAsync(HttpMethod.Post, "/api/session", new { userName = "cy", password = DemoSeed.DemoPassword })).StatusCode);
 
         await AssertAntiforgeryRejectedAsync(await session.SendAsync(HttpMethod.Delete, "/api/session", token: anonymousToken));
 

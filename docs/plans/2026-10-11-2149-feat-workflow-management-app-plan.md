@@ -68,6 +68,7 @@ The following were decided during planning while the user was unreachable. Each 
 - **Mark-all-read covers only notifications the user has seen, opening a notification's ticket marks it read, and the unread count is per organization.** Governs R29. (decided by team lead (autonomous))
 - **A user who has lost access sees the same response as for a missing resource; the UI explains revocation after re-reading the user's organization list.** Keeps R7 non-disclosure intact while meeting R10. Governs R7, R10. (decided by team lead (autonomous))
 - **Comments and activity by removed members keep the author's name with a "former member" label.** Governs R13. (decided by team lead (autonomous))
+- **Expired sessions are purged hourly.** Sessions past the idle timeout or the absolute lifetime are deleted when next presented and, for abandoned ones, by an hourly in-process purge over indexed `last_seen_at` and `issued_at`, so `user_sessions` stays bounded. Added during the M2 simplify pass. Governs R5. (decided by team lead (autonomous))
 
 ### Requirements
 

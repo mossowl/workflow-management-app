@@ -77,7 +77,7 @@ services:
     image: jh-workflow-management-app:local
     labels: *labels
     user: *host-user
-    environment:
+    environment: &app-environment
       ConnectionStrings__Workflow: "Host=db;Port=5432;Database=workflow;Username=wma_app;Password=${APP_DB_PASSWORD:?set in .env}"
       # Plain HTTP on the compose network (KTD4); a deployment behind TLS keeps the default, Always.
       Session__CookieSecurePolicy: SameAsRequest
@@ -98,8 +98,7 @@ services:
     labels: *labels
     user: *host-user
     environment: &e2e-app-environment
-      ConnectionStrings__Workflow: "Host=db;Port=5432;Database=workflow;Username=wma_app;Password=${APP_DB_PASSWORD:?set in .env}"
-      Session__CookieSecurePolicy: SameAsRequest
+      <<: *app-environment
       Testing__ResetEndpoint: "true"
       ASPNETCORE_ENVIRONMENT: E2E
     depends_on:

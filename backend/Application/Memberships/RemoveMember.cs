@@ -35,14 +35,17 @@ public sealed class RemoveMember(AppDbContext db, TimeProvider clock)
                 return stillMember ? RemoveMemberOutcome.Forbidden : RemoveMemberOutcome.NotFound;
             }
 
-            var targetRole = await MembershipLocks.LockMembershipAsync(db, orgId, targetId, cancellationToken);
-            if (targetRole is null)
+            if (administrators.Contains(targetId))
+            {
+                // The target's row is already locked with the administrators.
+                if (administrators.Count == 1)
+                {
+                    return RemoveMemberOutcome.LastAdministrator;
+                }
+            }
+            else if (await MembershipLocks.LockMembershipAsync(db, orgId, targetId, cancellationToken) is null)
             {
                 return RemoveMemberOutcome.NotFound;
-            }
-            if (targetRole == "admin" && administrators.Count == 1)
-            {
-                return RemoveMemberOutcome.LastAdministrator;
             }
 
             var now = clock.GetUtcNow();

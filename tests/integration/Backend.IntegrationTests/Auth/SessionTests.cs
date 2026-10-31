@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using WorkflowApp.Persistence.Sessions;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
 
 namespace WorkflowApp.Backend.IntegrationTests.Auth;
@@ -49,8 +50,8 @@ public sealed class SessionTests(TestDatabase database) : IClassFixture<TestData
 
         Assert.Equal(HttpStatusCode.BadRequest, wrongPassword.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, unknownUser.StatusCode);
-        var expected = await BodyWithoutRequestIdAsync(wrongPassword);
-        Assert.Equal(expected, await BodyWithoutRequestIdAsync(unknownUser));
+        var expected = await Problems.WithoutRequestIdAsync(wrongPassword);
+        Assert.Equal(expected, await Problems.WithoutRequestIdAsync(unknownUser));
         Assert.Contains("\"code\":\"invalid_credentials\"", expected, StringComparison.Ordinal);
     }
 
@@ -68,7 +69,7 @@ public sealed class SessionTests(TestDatabase database) : IClassFixture<TestData
         var locked = await session.SignInAsync("hana");
 
         Assert.Equal(HttpStatusCode.BadRequest, locked.StatusCode);
-        Assert.Equal(await BodyWithoutRequestIdAsync(failure), await BodyWithoutRequestIdAsync(locked));
+        Assert.Equal(await Problems.WithoutRequestIdAsync(failure), await Problems.WithoutRequestIdAsync(locked));
     }
 
     [Fact]
@@ -155,17 +156,35 @@ public sealed class SessionTests(TestDatabase database) : IClassFixture<TestData
         Assert.Equal(HttpStatusCode.OK, (await afterRestart.GetAsync("/api/session")).StatusCode);
     }
 
+    [Fact]
+    public async Task The_purge_deletes_only_sessions_past_a_limit()
+    {
+        await using var factory = CreateFactory(idle: "00:30:00", absolute: "08:00:00");
+        var now = _clock.GetUtcNow();
+        async Task<Guid> InsertAsync(TimeSpan issuedAgo, TimeSpan seenAgo)
+        {
+            var id = Guid.CreateVersion7();
+            await database.ExecuteAsync($"""
+                INSERT INTO user_sessions (id, user_id, ticket, issued_at, last_seen_at)
+                VALUES ('{id}', '{SeedIds.Hana}', '\x00', '{now - issuedAgo:O}', '{now - seenAgo:O}')
+                """);
+            return id;
+        }
+        var live = await InsertAsync(TimeSpan.FromHours(7), TimeSpan.FromMinutes(29));
+        var idle = await InsertAsync(TimeSpan.FromHours(1), TimeSpan.FromMinutes(31));
+        var old = await InsertAsync(TimeSpan.FromHours(9), TimeSpan.FromMinutes(1));
+
+        var purged = await factory.Services.GetRequiredService<PostgresTicketStore>().PurgeExpiredAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(purged >= 2);
+        var remaining = await database.RowsAsync($"SELECT id FROM user_sessions WHERE id IN ('{live}', '{idle}', '{old}')", r => r.GetGuid(0));
+        Assert.Equal([live], remaining);
+    }
+
     private static ApiSession CopyCookies(ApiSession from, AppFactory factory)
     {
         var cookies = new CookieContainer();
         cookies.Add(from.Cookies.GetAllCookies());
         return ApiSession.Create(factory, cookies);
-    }
-
-    private static async Task<string> BodyWithoutRequestIdAsync(HttpResponseMessage response)
-    {
-        var body = await Problems.ReadAsync(response);
-        var fields = body.EnumerateObject().Where(p => p.Name != "requestId").ToDictionary(p => p.Name, p => p.Value);
-        return JsonSerializer.Serialize(fields);
     }
 }

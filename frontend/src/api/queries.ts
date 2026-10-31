@@ -1,4 +1,4 @@
-import { QueryCache, MutationCache, QueryClient, useQuery } from "@tanstack/react-query";
+import { QueryCache, MutationCache, QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 import { isApiError } from "./errors";
 import type { Member, Organization, SessionUser } from "./types";
@@ -58,8 +58,17 @@ export function fetchSessionUser(): Promise<SessionUser | null> {
   });
 }
 
-export function fetchOrganizations(): Promise<Organization[]> {
-  return api<Organization[]>("/api/organizations");
+/** Revocation checks fetch this with staleTime 0, so a short cache here never hides lost access. */
+export const organizationsQuery = queryOptions({
+  queryKey: queryKeys.organizations,
+  queryFn: () => api<Organization[]>("/api/organizations"),
+  staleTime: 30_000,
+});
+
+/** Starts a fresh client-side session: nothing cached by a previous user may survive into it. */
+export function startSession(queryClient: QueryClient, user: SessionUser) {
+  queryClient.clear();
+  queryClient.setQueryData(queryKeys.session, user);
 }
 
 export function useSessionUser() {
@@ -67,7 +76,7 @@ export function useSessionUser() {
 }
 
 export function useOrganizations() {
-  return useQuery({ queryKey: queryKeys.organizations, queryFn: fetchOrganizations });
+  return useQuery(organizationsQuery);
 }
 
 export function useMembers(orgId: string) {

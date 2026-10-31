@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using WorkflowApp.Api.Diagnostics;
 using WorkflowApp.Persistence.Entities;
 
 namespace WorkflowApp.Api.Auth;
@@ -31,10 +32,7 @@ public static class SessionEndpoints
             }
         }
         // Wrong password, unknown user, locked out, and a malformed request are indistinguishable.
-        return Results.Problem(
-            statusCode: StatusCodes.Status400BadRequest,
-            title: "The user name or password is incorrect.",
-            extensions: new Dictionary<string, object?> { ["code"] = "invalid_credentials" });
+        return ErrorCodes.Problem(StatusCodes.Status400BadRequest, ErrorCodes.InvalidCredentials, "The user name or password is incorrect.");
     }
 
     private static async Task<IResult> CurrentUserAsync(HttpContext http, UserManager<AppUser> users) =>

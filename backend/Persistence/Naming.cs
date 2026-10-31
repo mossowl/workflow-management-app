@@ -16,6 +16,12 @@ internal static partial class Naming
     private static partial Regex UpperAfterLowerOrDigit();
 }
 
+/// <summary>The string the database stores for an enum value, for raw SQL that must match the converter.</summary>
+public static class StoredEnum
+{
+    public static string Name<TEnum>(TEnum value) where TEnum : struct, Enum => SnakeCaseEnumConverter<TEnum>.Stored(value);
+}
+
 /// <summary>Stores an enum as its snake_case name, e.g. <c>TicketStatus.InProgress</c> as <c>in_progress</c>.</summary>
 internal sealed class SnakeCaseEnumConverter<TEnum>() : ValueConverter<TEnum, string>(
     value => ToStore[value],
@@ -27,6 +33,8 @@ internal sealed class SnakeCaseEnumConverter<TEnum>() : ValueConverter<TEnum, st
 
     /// <summary>Every stored value, in declaration order.</summary>
     public static IEnumerable<string> StoredValues => ToStore.Values;
+
+    public static string Stored(TEnum value) => ToStore[value];
 
     private static readonly Dictionary<string, TEnum> FromStore = ToStore.ToDictionary(pair => pair.Value, pair => pair.Key);
 }

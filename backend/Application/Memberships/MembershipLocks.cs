@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WorkflowApp.Persistence;
+using WorkflowApp.Persistence.Entities;
 
 namespace WorkflowApp.Application.Memberships;
 
@@ -16,16 +17,16 @@ public static class MembershipLocks
     public static Task<List<Guid>> LockAdministratorsAsync(AppDbContext db, Guid orgId, CancellationToken cancellationToken) =>
         db.Database.SqlQuery<Guid>($"""
             SELECT user_id AS "Value" FROM memberships
-            WHERE org_id = {orgId} AND role = 'admin'
+            WHERE org_id = {orgId} AND role = {StoredEnum.Name(MembershipRole.Admin)}
             ORDER BY user_id
             FOR UPDATE
             """).ToListAsync(cancellationToken);
 
     /// <summary>Locks one membership FOR UPDATE and returns its role, or null when it does not exist.</summary>
-    public static async Task<string?> LockMembershipAsync(AppDbContext db, Guid orgId, Guid userId, CancellationToken cancellationToken) =>
-        (await db.Database.SqlQuery<string>($"""
-            SELECT role AS "Value" FROM memberships
+    public static async Task<MembershipRole?> LockMembershipAsync(AppDbContext db, Guid orgId, Guid userId, CancellationToken cancellationToken) =>
+        (await db.Memberships.FromSql($"""
+            SELECT * FROM memberships
             WHERE org_id = {orgId} AND user_id = {userId}
             FOR UPDATE
-            """).ToListAsync(cancellationToken)).SingleOrDefault();
+            """).AsNoTracking().ToListAsync(cancellationToken)).SingleOrDefault()?.Role;
 }

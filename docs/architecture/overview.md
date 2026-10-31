@@ -116,8 +116,8 @@ Recorded here so the team-lead checkpoint can review them.
 - **Enums in JSON** use their snake_case names, the same strings the database stores (`admin`, `in_progress`).
 - **A removed member's sessions stay valid**; every organization route rechecks membership, so their next request
   to that organization is the non-disclosing 404 while their other organizations keep working.
-- **Expired session rows are deleted when next presented**; sessions that are never presented again remain until a
-  cleanup job exists (not built; the table only grows with sign-ins).
+- **Expired session rows are deleted when next presented**, and an hourly `SessionPurgeService` deletes abandoned
+  ones (indexed on `last_seen_at` and `issued_at`; decided by team lead (autonomous)).
 - **Unknown-user sign-in does no password hashing**, so its response time differs from a wrong password. The
   bodies are identical; timing-based user enumeration is accepted for the demo bootstrap's fixed accounts.
 - **Health.** `/health/ready` runs one `SELECT 1` with a 3-second timeout and answers 503 problem `retryable`

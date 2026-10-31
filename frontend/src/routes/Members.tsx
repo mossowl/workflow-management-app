@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate, useOutletContext } from "react-router";
 import { api } from "../api/client";
-import { isApiError } from "../api/errors";
+import { errorCodes, isApiError } from "../api/errors";
 import { queryKeys, useMembers, useSessionUser } from "../api/queries";
 import type { Member, Organization } from "../api/types";
 import { RetryableError } from "../components/RetryableError";
 import { useAnnounce } from "../components/StatusRegion";
+import { useFocusOnMount } from "../components/useFocusOnMount";
 
 /** Current members (R31). Administrators can remove a membership after confirming its effect (R9, R30). */
 export function Members() {
@@ -35,7 +36,7 @@ export function Members() {
     },
     onError: (caught, member) => {
       setConfirming(null);
-      if (isApiError(caught, 409) && caught.code === "last_administrator") {
+      if (isApiError(caught, 409) && caught.code === errorCodes.lastAdministrator) {
         setError(`${org.name} must keep at least one administrator, so ${member.displayName} can't be removed.`);
       } else if (isApiError(caught, 403)) {
         setError("Only administrators can remove members.");
@@ -105,8 +106,7 @@ function ConfirmRemoval({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), [member.userId]);
+  const heading = useFocusOnMount<HTMLHeadingElement>(member.userId);
   return (
     <section role="alertdialog" aria-labelledby="confirm-removal-heading" aria-describedby="confirm-removal-effect" className="panel">
       <h2 id="confirm-removal-heading" tabIndex={-1} ref={heading}>

@@ -45,7 +45,7 @@ public sealed class CrossOrgTests(TestDatabase database) : IClassFixture<TestDat
 
         Assert.Equal(HttpStatusCode.NotFound, real.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, guessed.StatusCode);
-        Assert.Equal(await WithoutRequestIdAsync(real), await WithoutRequestIdAsync(guessed));
+        Assert.Equal(await Problems.WithoutRequestIdAsync(real), await Problems.WithoutRequestIdAsync(guessed));
     }
 
     [Theory]
@@ -80,11 +80,5 @@ public sealed class CrossOrgTests(TestDatabase database) : IClassFixture<TestDat
         var session = await ApiSession.SignedInAsync(factory, userName);
         var body = await (await session.GetAsync("/api/organizations")).Content.ReadFromJsonAsync<JsonElement>();
         return [.. body.EnumerateArray().Select(o => (o.GetProperty("id").GetGuid(), o.GetProperty("name").GetString(), o.GetProperty("role").GetString()))];
-    }
-
-    private static async Task<string> WithoutRequestIdAsync(HttpResponseMessage response)
-    {
-        var body = await Problems.ReadAsync(response);
-        return JsonSerializer.Serialize(body.EnumerateObject().Where(p => p.Name != "requestId").ToDictionary(p => p.Name, p => p.Value));
     }
 }
