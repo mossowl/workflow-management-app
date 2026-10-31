@@ -22,13 +22,13 @@ test("Ada removes Ben while he has Acme open; his next action clears Acme and ex
   await expect(dialog).toContainText("Their assigned tickets will be unassigned.");
   await dialog.getByRole("button", { name: "Remove Ben" }).click();
   await expect(ada.getByTestId("status-region")).toHaveText("Ben was removed from Acme.");
-  await expect(ada.getByText("Ben", { exact: true })).toHaveCount(0);
+  await expect(ada.getByRole("main").getByText("Ben", { exact: true })).toHaveCount(0);
 
   await ben.getByRole("link", { name: "Members" }).click();
 
-  await expect(ben.getByText("You no longer have access to Acme.")).toBeVisible();
+  await expect(ben.getByRole("main").getByText("You no longer have access to Acme.")).toBeVisible();
   await expect(ben.getByRole("heading", { name: "No organizations" })).toBeVisible();
-  await expect(ben.getByText("Acme members")).toHaveCount(0);
+  await expect(ben.getByRole("main").getByText("Acme members")).toHaveCount(0);
   await expect(ben).toHaveURL(/\/$/);
 
   await adaContext.close();
@@ -45,7 +45,7 @@ test("the only administrator removing herself sees an announced last-administrat
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove Ada" }).click();
 
   await expect(page.getByRole("alert")).toHaveText("Acme must keep at least one administrator, so Ada can't be removed.");
-  await expect(page.getByText("Ada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Ada", { exact: true })).toBeVisible();
 });
 
 test("cancelling the confirmation removes nobody", async ({ page }) => {
@@ -58,7 +58,7 @@ test("cancelling the confirmation removes nobody", async ({ page }) => {
 
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText("Cy", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Cy", { exact: true })).toBeVisible();
 });
 
 test("a member who is not an administrator sees no Remove control", async ({ page }) => {
@@ -66,6 +66,6 @@ test("a member who is not an administrator sees no Remove control", async ({ pag
   await signIn(page, "ben");
   await page.getByRole("link", { name: "Members" }).click();
 
-  await expect(page.getByText("Ada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Ada", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
 });

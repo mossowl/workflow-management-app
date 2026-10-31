@@ -32,7 +32,7 @@ test("Cy switches from Acme to Globex with the keyboard and sees only Globex dat
   await signIn(page, "cy");
   await page.getByRole("link", { name: "Acme" }).click();
   await page.getByRole("link", { name: "Members" }).click();
-  await expect(page.getByText("Ada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Ada", { exact: true })).toBeVisible();
 
   const switcher = page.getByLabel("Switch organization");
   await switcher.focus();
@@ -41,9 +41,9 @@ test("Cy switches from Acme to Globex with the keyboard and sees only Globex dat
   await expect(orgHeading(page, "Globex")).toBeVisible();
   await page.getByRole("link", { name: "Members" }).click();
   await expect(page.getByRole("heading", { name: "Globex members" })).toBeVisible();
-  await expect(page.getByText("Gus", { exact: true })).toBeVisible();
-  await expect(page.getByText("Ada", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Ben", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("main").getByText("Gus", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Ada", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("main").getByText("Ben", { exact: true })).toHaveCount(0);
 });
 
 test("after signing out, another user signing in sees none of the previous user's data", async ({ page }) => {
@@ -51,17 +51,18 @@ test("after signing out, another user signing in sees none of the previous user'
   await signIn(page, "cy");
   await page.getByRole("link", { name: "Globex" }).click();
   await page.getByRole("link", { name: "Members" }).click();
-  await expect(page.getByText("Hana", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Hana", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await signIn(page, "ben");
 
   await expect(orgHeading(page, "Acme")).toBeVisible();
+  // Page-wide on purpose: Globex must not appear anywhere, header and switcher included.
   await expect(page.getByText("Globex")).toHaveCount(0);
   await page.getByRole("link", { name: "Members" }).click();
-  await expect(page.getByText("Ben", { exact: true })).toBeVisible();
-  await expect(page.getByText("Hana", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("main").getByText("Ben", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Hana", { exact: true })).toHaveCount(0);
 });
 
 test("wrong credentials show an announced error", async ({ page }) => {
@@ -94,6 +95,6 @@ test.describe("against the short-session instance (20 s idle timeout)", () => {
     await expect(panel).toHaveCount(0);
     expect(page.url()).toBe(membersUrl);
     await expect(page.getByRole("heading", { name: "Acme members" })).toBeVisible();
-    await expect(page.getByText("Ada", { exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByText("Ada", { exact: true })).toBeVisible();
   });
 });

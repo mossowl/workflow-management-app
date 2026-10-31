@@ -622,6 +622,8 @@ Exit (source M3): a browser test completes the issue journey and the concurrent-
 
 **Execution note:** Write the unit tests for the status rules and limits first. Write the AE concurrency tests before the idempotency gate.
 
+**Carried from M2 (review):** every ticket handler opens its transaction by taking the actor's membership `FOR SHARE` (and the target assignee's, when it sets one) through `MembershipLocks` before touching ticket rows (KTD6). The two U5 scenarios deferred from M2 land here: removal concurrent with an edit by the member being removed, and removal concurrent with assigning a ticket to them. New migrations come after `M2Baseline`.
+
 **Test scenarios:**
 - Covers AE8. The status rules accept open→in_progress and in_progress→resolved. They reject open→resolved, resolved→open, and in_progress→open with 422 `invalid_transition`.
 - The limits test asserts that the backend validators equal `contracts/limits.json`. A 201-character title, a whitespace-only title, and a 5,001-character comment are rejected with field errors.
@@ -867,6 +869,7 @@ Exit (source M5): the release checklist passes, and measurements include raw out
 **Files:** `deploy/compose.deploy.yaml`, `deploy/backup.sh`, `deploy/restore.sh`, `deploy/smoke.sh`, `docs/runbooks/deploy.md`, `docs/runbooks/migrations.md`, `docs/runbooks/backup-restore.md`, `tests/integration/Backend.IntegrationTests/Migrations/PriorSchemaTests.cs`.
 
 **Approach:**
+0. Carried from M2 (review): the deploy compose must not copy `Session__CookieSecurePolicy: SameAsRequest` from the dev `compose.yaml`; deployment keeps the default `Always`.
 1. The deploy compose runs the versioned image with external configuration, `Secure` cookies, and a persistent database volume, and runs migration as its own step before the app starts. It serves plain HTTP on 127.0.0.1 only, which browsers treat as a secure context, so `Secure` cookies still work. `docs/runbooks/deploy.md` says that any non-localhost deployment needs TLS in front, and `smoke.sh` refuses non-localhost URLs.
 2. Backup uses `pg_dump -Fc` from `db` and writes to a git-ignored `backups/` directory, because the dump holds password hashes, sessions, and Data Protection keys. Evidence records only the dump's path, size, and checksum. Restore loads the dump into a separate compose project (`jh-wma-restore`), then runs the smoke test and compares record counts.
 3. The smoke script drives the API: sign in, create, assign, comment, progress, resolve, read the notification, and sign out.

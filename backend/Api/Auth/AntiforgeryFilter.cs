@@ -15,8 +15,11 @@ public static class AntiforgeryFilter
     public const string HeaderName = "X-XSRF-TOKEN";
     public const string TokenCookieName = "XSRF-TOKEN";
 
+    /// <summary>Endpoint metadata marking the filter, so a test can prove every unsafe endpoint carries it.</summary>
+    public sealed class RequiresHeader;
+
     public static TBuilder RequireAntiforgeryHeader<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
-        builder.AddEndpointFilter(async (context, next) =>
+        builder.WithMetadata(new RequiresHeader()).AddEndpointFilter(async (context, next) =>
         {
             var http = context.HttpContext;
             if (HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method) || HttpMethods.IsOptions(http.Request.Method))

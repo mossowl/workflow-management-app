@@ -1,4 +1,6 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
+using WorkflowApp.Api.Auth;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
 using static WorkflowApp.Backend.IntegrationTests.Infrastructure.SeedIds;
 
@@ -40,6 +42,63 @@ public sealed class RemoveMemberTests(TestDatabase database) : IClassFixture<Tes
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await ada.GetAsync($"/api/organizations/{Acme}/members")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("another user's")]
+    public async Task Removal_without_a_valid_antiforgery_token_is_rejected_and_changes_nothing(string token)
+    {
+        var ada = await ApiSession.SignedInAsync(_factory, "ada");
+        var ben = await ApiSession.SignedInAsync(_factory, "ben");
+
+        var response = await ada.SendAsync(HttpMethod.Delete, $"/api/organizations/{Acme}/members/{Ben}",
+            token: token == "missing" ? "" : ben.Cookie(AntiforgeryFilter.TokenCookieName));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("antiforgery", (await Problems.ReadAsync(response)).GetProperty("code").GetString());
+        Assert.Equal(1L, await database.ScalarAsync<long>($"SELECT count(*) FROM memberships WHERE org_id = '{Acme}' AND user_id = '{Ben}'"));
+    }
+
+    [Fact]
+    public async Task A_deadlock_that_survives_the_retry_returns_503_retryable_after_two_attempts()
+    {
+        // A trigger makes the membership delete fail as a deadlock every time; a sequence counts attempts,
+        // because sequence increments survive the rollback.
+        await using (var migrator = database.CreateMigratorContext())
+        {
+            await migrator.Database.ExecuteSqlRawAsync("""
+                CREATE SEQUENCE removal_attempts;
+                GRANT USAGE ON SEQUENCE removal_attempts TO wma_app;
+                CREATE FUNCTION fail_as_deadlock() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    PERFORM nextval('removal_attempts');
+                    RAISE EXCEPTION 'simulated deadlock' USING ERRCODE = '40P01';
+                END $$;
+                CREATE TRIGGER memberships_fail_as_deadlock BEFORE DELETE ON memberships
+                    FOR EACH ROW EXECUTE FUNCTION fail_as_deadlock();
+                """, TestContext.Current.CancellationToken);
+        }
+        try
+        {
+            var ada = await ApiSession.SignedInAsync(_factory, "ada");
+
+            var response = await ada.SendAsync(HttpMethod.Delete, $"/api/organizations/{Acme}/members/{Ben}");
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Equal("retryable", (await Problems.ReadAsync(response)).GetProperty("code").GetString());
+            Assert.Equal(2L, await database.ScalarAsync<long>("SELECT last_value FROM removal_attempts"));
+            Assert.Equal(1L, await database.ScalarAsync<long>($"SELECT count(*) FROM memberships WHERE org_id = '{Acme}' AND user_id = '{Ben}'"));
+        }
+        finally
+        {
+            await using var migrator = database.CreateMigratorContext();
+            await migrator.Database.ExecuteSqlRawAsync("""
+                DROP TRIGGER memberships_fail_as_deadlock ON memberships;
+                DROP FUNCTION fail_as_deadlock();
+                DROP SEQUENCE removal_attempts;
+                """, TestContext.Current.CancellationToken);
+        }
     }
 
     [Fact]

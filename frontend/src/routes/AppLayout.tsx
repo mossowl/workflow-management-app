@@ -66,23 +66,33 @@ export function AppLayout() {
 function useAccessLossHandling(orgId: string) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  useEffect(
-    () =>
-      subscribe(apiEvents.orgNotFound, async (failedOrgId) => {
-        if (failedOrgId !== orgId) {
-          return;
-        }
-        const before = queryClient.getQueryData<Organization[]>(queryKeys.organizations);
-        const after = await queryClient.fetchQuery({ ...organizationsQuery, staleTime: 0 });
-        if (after.some((o) => o.id === orgId)) {
-          return;
-        }
-        const name = before?.find((o) => o.id === orgId)?.name ?? "that organization";
-        queryClient.removeQueries({ queryKey: ["org", orgId] });
-        navigate("/", { replace: true, state: { notice: `You no longer have access to ${name}.` } });
-      }),
-    [orgId, queryClient, navigate],
-  );
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribe(apiEvents.orgNotFound, async (failedOrgId) => {
+      if (failedOrgId !== orgId) {
+        return;
+      }
+      const before = queryClient.getQueryData<Organization[]>(queryKeys.organizations);
+      let after: Organization[];
+      try {
+        after = await queryClient.fetchQuery({ ...organizationsQuery, staleTime: 0 });
+      } catch {
+        // The check itself failed (a 401 shows the sign-in panel; anything else leaves the screen's own error).
+        return;
+      }
+      // The user may have switched organizations or left this screen while the list was loading.
+      if (!active || after.some((o) => o.id === orgId)) {
+        return;
+      }
+      const name = before?.find((o) => o.id === orgId)?.name ?? "that organization";
+      queryClient.removeQueries({ queryKey: ["org", orgId] });
+      navigate("/", { replace: true, state: { notice: `You no longer have access to ${name}.` } });
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [orgId, queryClient, navigate]);
 }
 
 function useSignOut() {

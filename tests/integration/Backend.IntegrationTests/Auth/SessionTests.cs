@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using WorkflowApp.Api.Auth;
 using WorkflowApp.Persistence.Sessions;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
 
@@ -104,15 +105,37 @@ public sealed class SessionTests(TestDatabase database) : IClassFixture<TestData
     }
 
     [Fact]
-    public async Task An_idle_session_expires_after_the_idle_timeout()
+    public async Task An_idle_session_expires_after_the_idle_timeout_and_its_row_is_deleted()
     {
         await using var factory = CreateFactory(idle: "00:00:02", absolute: "00:00:05");
+        var countSessions = $"SELECT count(*) FROM user_sessions WHERE user_id = '{SeedIds.Ben}'";
+        var before = await database.ScalarAsync<long>(countSessions);
         var session = await ApiSession.SignedInAsync(factory, "ben");
+        Assert.Equal(before + 1, await database.ScalarAsync<long>(countSessions));
 
         _clock.Advance(TimeSpan.FromSeconds(3));
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await session.GetAsync("/api/session")).StatusCode);
+        Assert.Equal(before, await database.ScalarAsync<long>(countSessions));
     }
+
+    [Fact]
+    public async Task With_the_deployed_cookie_policy_the_session_and_token_cookies_are_secure()
+    {
+        await using var factory = new AppFactory(database.AppConnectionString,
+            new Dictionary<string, string?> { ["Session:CookieSecurePolicy"] = "Always" });
+        var session = ApiSession.Create(factory, baseAddress: new Uri("https://localhost"));
+
+        var signIn = await session.SignInAsync("gus");
+
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+        Assert.Contains("secure", SetCookie(signIn, CookieSetup.SessionCookieName), StringComparison.OrdinalIgnoreCase);
+        var token = await session.GetAsync("/api/session/antiforgery");
+        Assert.Contains("secure", SetCookie(token, AntiforgeryFilter.TokenCookieName), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string SetCookie(HttpResponseMessage response, string name) =>
+        Assert.Single(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith($"{name}=", StringComparison.Ordinal));
 
     [Fact]
     public async Task Activity_keeps_a_session_alive_only_until_the_absolute_lifetime()

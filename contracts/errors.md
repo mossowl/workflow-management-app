@@ -16,6 +16,10 @@ When more than one failure applies, the response reports the first in this order
 401 > 404 > 403 > 400 > 409 > 422. In particular, authorization is decided before validation,
 and a version conflict is only ever reported to a caller who may see the resource.
 
+Anti-forgery (`antiforgery`, 400) is a transport check, not request validation: it runs after authentication and
+the organization-membership check (so 401 and 404 still win) but before the endpoint, so a non-administrator who
+sends no token gets 400 rather than 403. It reveals nothing, because the caller is already a member.
+
 ## Codes
 
 | Code | Status | Meaning | Introduced |

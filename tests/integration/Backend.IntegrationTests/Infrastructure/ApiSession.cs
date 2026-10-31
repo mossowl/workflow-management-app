@@ -25,10 +25,10 @@ public sealed class ApiSession
 
     public CookieContainer Cookies => _cookies.Container;
 
-    public static ApiSession Create(WebApplicationFactory<Program> factory, CookieContainer? cookies = null)
+    public static ApiSession Create(WebApplicationFactory<Program> factory, CookieContainer? cookies = null, Uri? baseAddress = null)
     {
         var handler = cookies is null ? new CookieContainerHandler() : new CookieContainerHandler(cookies);
-        return new ApiSession(factory.CreateDefaultClient(handler), handler);
+        return new ApiSession(factory.CreateDefaultClient(baseAddress ?? new Uri("http://localhost"), handler), handler);
     }
 
     public string? Cookie(string name) => Cookies.GetCookies(Client.BaseAddress!)[name]?.Value;

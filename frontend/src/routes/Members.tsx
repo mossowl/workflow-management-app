@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useNavigate, useOutletContext } from "react-router";
 import { api } from "../api/client";
 import { errorCodes, isApiError } from "../api/errors";
-import { queryKeys, useMembers, useSessionUser } from "../api/queries";
+import { organizationsQuery, queryKeys, useMembers, useSessionUser } from "../api/queries";
 import type { Member, Organization } from "../api/types";
 import { RetryableError } from "../components/RetryableError";
 import { useAnnounce } from "../components/StatusRegion";
@@ -24,11 +24,14 @@ export function Members() {
   const remove = useMutation({
     mutationFn: (member: Member) => api(`/api/organizations/${org.id}/members/${member.userId}`, { method: "DELETE" }),
     meta: { orgId: org.id },
-    onSuccess: (_result, member) => {
+    onSuccess: async (_result, member) => {
       setConfirming(null);
       if (member.userId === me?.id) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.organizations });
-        navigate("/", { replace: true, state: { notice: `You left ${org.name}.` } });
+        // Leaving: re-read the organization list before navigating, so the picker never routes back in from a
+        // stale cached list, then drop this organization's data once nothing on screen observes it.
+        await queryClient.fetchQuery({ ...organizationsQuery, staleTime: 0 }).catch(() => undefined);
+        await navigate("/", { replace: true, state: { notice: `You left ${org.name}.` } });
+        queryClient.removeQueries({ queryKey: ["org", org.id] });
         return;
       }
       announce(`${member.displayName} was removed from ${org.name}.`);
@@ -67,6 +70,7 @@ export function Members() {
               {isAdmin && (
                 <button
                   type="button"
+                  disabled={remove.isPending}
                   aria-label={`Remove ${member.displayName}`}
                   onClick={() => {
                     setError(null);
