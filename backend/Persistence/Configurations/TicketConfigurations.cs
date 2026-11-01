@@ -14,6 +14,10 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
         ticket.ToTable("tickets", table => table.HasCheckConstraint("ck_tickets_status", Naming.EnumCheck<TicketStatus>("status")));
         ticket.HasAlternateKey(t => new { t.OrgId, t.Id });
         ticket.Property(t => t.Version).IsConcurrencyToken();
+        // List indexes (KTD11): newest first per organization, optionally narrowed by status or assignee.
+        ticket.HasIndex(t => new { t.OrgId, t.CreatedAt, t.Id }).IsDescending(false, true, true);
+        ticket.HasIndex(t => new { t.OrgId, t.Status, t.CreatedAt, t.Id }).IsDescending(false, false, true, true);
+        ticket.HasIndex(t => new { t.OrgId, t.AssigneeId, t.CreatedAt, t.Id }).IsDescending(false, false, true, true);
         ticket.HasOne<Organization>().WithMany().HasForeignKey(t => t.OrgId).OnDelete(DeleteBehavior.Restrict);
         ticket.HasOne<AppUser>().WithMany().HasForeignKey(t => t.CreatedById).OnDelete(DeleteBehavior.Restrict);
         // The assignee must hold a membership in the ticket's own organization.

@@ -55,6 +55,56 @@ public sealed class RemovalConcurrencyTests(TestDatabase database) : IClassFixtu
     }
 
 
+    [Fact]
+    public async Task Removing_a_member_while_they_edit_never_fails_or_deadlocks()
+    {
+        // KTD6: Ben's edit holds his membership FOR SHARE until it commits, so the removal either waits for it
+        // or the edit finds the membership gone and gets 404.
+        await using var factory = AppFactory.WithResetEndpoint(database.AppConnectionString);
+
+        for (var round = 0; round < Rounds; round++)
+        {
+            await factory.ResetAsync();
+            var ada = await ApiSession.SignedInAsync(factory, "ada");
+            var ben = await ApiSession.SignedInAsync(factory, "ben");
+            var ticket = (await ben.CreateTicketAsync(Acme, "Ben's ticket", assigneeId: Ben)).Id();
+
+            var responses = await Task.WhenAll(
+                ada.SendAsync(HttpMethod.Delete, $"/api/organizations/{Acme}/members/{Ben}"),
+                ben.PatchTicketAsync(Acme, ticket, new { expectedVersion = 1, title = $"Edited in round {round}" }));
+
+            Assert.Equal(HttpStatusCode.NoContent, responses[0].StatusCode);
+            Assert.Contains(responses[1].StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.NotFound });
+            Assert.Equal(0L, await database.ScalarAsync<long>($"SELECT count(*) FROM tickets WHERE assignee_id = '{Ben}'"));
+        }
+    }
+
+    [Fact]
+    public async Task Assigning_a_member_while_they_are_removed_never_leaves_them_assigned()
+    {
+        await using var factory = AppFactory.WithResetEndpoint(database.AppConnectionString);
+
+        for (var round = 0; round < Rounds; round++)
+        {
+            await factory.ResetAsync();
+            var ada = await ApiSession.SignedInAsync(factory, "ada");
+            var cy = await ApiSession.SignedInAsync(factory, "cy");
+            var ticket = (await cy.CreateTicketAsync(Acme, "Needs an owner")).Id();
+
+            var responses = await Task.WhenAll(
+                ada.SendAsync(HttpMethod.Delete, $"/api/organizations/{Acme}/members/{Ben}"),
+                cy.PatchTicketAsync(Acme, ticket, new { expectedVersion = 1, assigneeId = Ben }));
+
+            Assert.Equal(HttpStatusCode.NoContent, responses[0].StatusCode);
+            Assert.Contains(responses[1].StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity });
+            Assert.Equal(0L, await database.ScalarAsync<long>($"SELECT count(*) FROM tickets WHERE assignee_id = '{Ben}'"));
+            if (responses[1].StatusCode == HttpStatusCode.UnprocessableEntity)
+            {
+                Assert.Equal("assignee_not_member", (await Problems.ReadAsync(responses[1])).GetProperty("code").GetString());
+            }
+        }
+    }
+
     private async Task ResetWithTwoAcmeAdministratorsAsync(AppFactory factory)
     {
         await factory.ResetAsync();

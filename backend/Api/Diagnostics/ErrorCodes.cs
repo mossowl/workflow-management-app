@@ -8,6 +8,13 @@ public static class ErrorCodes
     public const string InvalidCredentials = "invalid_credentials";
     public const string Antiforgery = "antiforgery";
     public const string LastAdministrator = "last_administrator";
+    public const string InvalidIdempotencyKey = "invalid_idempotency_key";
+    public const string VersionConflict = "version_conflict";
+    public const string IdempotencyMismatch = "idempotency_mismatch";
+    public const string RequestInProgress = "request_in_progress";
+    public const string InvalidTransition = "invalid_transition";
+    public const string AssigneeNotMember = "assignee_not_member";
+    public const string InvalidCursor = "invalid_cursor";
 
     /// <summary>A problem with an explicit code, for failures whose status alone does not name them.</summary>
     public static IResult Problem(int status, string code, string title) =>

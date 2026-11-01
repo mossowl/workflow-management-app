@@ -25,7 +25,8 @@ public sealed class AntiforgeryCoverageTests(TestDatabase database) : IClassFixt
         var unsafeEndpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .Where(e => ("/" + e.RoutePattern.RawText?.TrimStart('/')).StartsWith("/api", StringComparison.Ordinal))
-            .Where(e => e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Any(UnsafeMethods.Contains) == true)
+            // An endpoint without method metadata accepts every method, so it counts as unsafe.
+            .Where(e => e.Metadata.GetMetadata<IHttpMethodMetadata>() is not { } methods || methods.HttpMethods.Any(UnsafeMethods.Contains))
             .ToList();
 
         Assert.NotEmpty(unsafeEndpoints);

@@ -4,7 +4,6 @@ using WorkflowApp.Api.Auth;
 using WorkflowApp.Api.Diagnostics;
 using WorkflowApp.Api.Endpoints;
 using WorkflowApp.Application;
-using WorkflowApp.Application.Memberships;
 
 namespace WorkflowApp.Api;
 
@@ -16,10 +15,13 @@ public static class WebApp
         var builder = WebApplication.CreateBuilder(args);
         builder.Services.AddWorkflowCore(builder.Configuration);
         builder.Services.AddWorkflowAuth(builder.Configuration);
-        builder.Services.AddScoped<RemoveMember>();
-        // Enums travel as their snake_case names, the same values the database stores ("in_progress", "admin").
+        builder.Services.AddWorkflowApplication();
         builder.Services.ConfigureHttpJsonOptions(json =>
-            json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
+        {
+            // Enums travel as their snake_case names, the same values the database stores ("in_progress", "admin").
+            json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower));
+            json.SerializerOptions.Converters.Add(new UtcTimestampConverter());
+        });
         builder.Services.AddWorkflowProblemDetails();
         builder.Services.AddWorkflowHealthChecks();
 
@@ -60,7 +62,8 @@ public static class WebApp
 
         var api = app.MapGroup("/api");
         api.MapSessionEndpoints();
-        api.MapOrganizationEndpoints();
+        var scoped = api.MapOrganizationEndpoints();
+        scoped.MapTicketEndpoints();
         // Test-only, and without anti-forgery: the browser-test runner resets data without a session.
         api.MapTestResetEndpoint(app.Configuration, app.Environment);
         return app;

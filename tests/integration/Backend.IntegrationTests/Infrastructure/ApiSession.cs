@@ -54,9 +54,14 @@ public sealed class ApiSession
     public Task<HttpResponseMessage> GetAsync(string path) => Client.GetAsync(path);
 
     /// <summary>Sends with the current <c>XSRF-TOKEN</c> cookie value, or <paramref name="token"/> when given.</summary>
-    public Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null, string? token = null)
+    public Task<HttpResponseMessage> SendAsync(
+        HttpMethod method, string path, object? body = null, string? token = null, IReadOnlyDictionary<string, string>? headers = null)
     {
         var request = new HttpRequestMessage(method, path);
+        foreach (var (name, headerValue) in headers ?? new Dictionary<string, string>())
+        {
+            request.Headers.Add(name, headerValue);
+        }
         if (body is not null)
         {
             request.Content = JsonContent.Create(body);

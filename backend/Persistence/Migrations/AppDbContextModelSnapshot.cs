@@ -558,7 +558,14 @@ namespace WorkflowApp.Persistence.Migrations
 
                     b.HasIndex("CreatedById");
 
-                    b.HasIndex("OrgId", "AssigneeId");
+                    b.HasIndex("OrgId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.HasIndex("OrgId", "AssigneeId", "CreatedAt", "Id")
+                        .IsDescending(false, false, true, true);
+
+                    b.HasIndex("OrgId", "Status", "CreatedAt", "Id")
+                        .IsDescending(false, false, true, true);
 
                     b.ToTable("tickets", null, t =>
                         {
