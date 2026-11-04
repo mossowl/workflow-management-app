@@ -99,6 +99,28 @@ Recorded here so the team-lead checkpoint can review them.
 - **Migrations history** is writable only by the migrator role (migration `RevokeAppWritesOnMigrationsHistory`).
 - **GSS encryption is disabled** for database connections; see `docs/decisions/0002-gss-encryption-disabled.md`.
 
+## Decisions made while implementing M3
+
+- **Create with an assignee writes two events**, `created` then `assigned`. The assignment exists as its own event,
+  so M4 can notify the assignee from it.
+- **Activity kinds:** `created`, `title_changed` (`from`, `to`), `description_changed`, `assigned` (`assigneeId`,
+  `previousAssigneeId`), `unassigned`, `status_changed` (`from`, `to`), `commented` (`commentId`), and
+  `assignee_removed` from M2.
+- **The timeline is the activity table.** Every comment has a `commented` event that carries its ID, so one keyset
+  over `activity_events` gives the merged, deterministic order. Bodies, names and former-member flags are filled in
+  with three batched queries per page.
+- **Ticket links carry the list's query string** (filters and cursor) instead of navigation state. A copied ticket
+  URL then reopens with the same list beside it, and "Back to tickets" returns to that page even after a reload.
+- **Timestamps are truncated to microseconds when written**, so values in memory equal stored values and cursors
+  round-trip exactly.
+- **The API client reports 401s and org-scoped 404s itself**, not only through the query cache, so plain form
+  submissions (create, comment) also get the sign-in-again panel and the revocation check.
+- **Idempotency keys are 32 hex characters from `crypto.getRandomValues`.** `crypto.randomUUID` is unavailable on
+  plain HTTP, which is how the e2e profile serves the app (found by the browser suite).
+- **The accessibility specs live in `tests/accessibility/`** and run from the `tests/e2e` Playwright project, with
+  `NODE_PATH` pointing at its `node_modules`. They run at both widths.
+- **The manual screen-reader pass is pending**; see `docs/results/accessibility-manual.md`.
+
 ## Decisions made while implementing M2
 
 - **Session expiry is enforced in the session store**, not in a cookie `OnValidatePrincipal` hook. Retrieving a
