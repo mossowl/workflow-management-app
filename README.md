@@ -74,7 +74,7 @@ The `k6` service is added with U17. Stop `dev` and `app` before browser runs so 
 ```sh
 docker compose build app migrate
 docker compose --profile e2e up -d --wait app-e2e app-short-session
-docker compose --profile e2e run --rm e2e      # npm ci, then npx playwright test
+docker compose --profile e2e run --rm e2e      # npm ci, then every spec in tests/e2e and tests/accessibility at 375px and 1280px
 docker compose --profile e2e stop
 ```
 

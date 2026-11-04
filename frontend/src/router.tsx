@@ -1,7 +1,9 @@
 import { createBrowserRouter, Link } from "react-router";
 import { AppLayout } from "./routes/AppLayout";
 import { Members } from "./routes/Members";
-import { OrgHome } from "./routes/OrgHome";
+import { NewTicket } from "./routes/tickets/NewTicket";
+import { TicketDetail } from "./routes/tickets/TicketDetail";
+import { TicketList } from "./routes/tickets/TicketList";
 import { OrgPicker } from "./routes/OrgPicker";
 import { RequireSession } from "./routes/RequireSession";
 import { SignIn } from "./routes/SignIn";
@@ -16,7 +18,8 @@ export const router = createBrowserRouter([
         path: "orgs/:orgId",
         element: <AppLayout />,
         children: [
-          { index: true, element: <OrgHome /> },
+          { path: "", element: <TicketList />, children: [{ path: "tickets/:ticketId", element: <TicketDetail /> }] },
+          { path: "tickets/new", element: <NewTicket /> },
           { path: "members", element: <Members /> },
         ],
       },

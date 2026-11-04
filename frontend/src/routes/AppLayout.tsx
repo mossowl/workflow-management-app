@@ -5,6 +5,7 @@ import { api, refreshAntiforgeryToken } from "../api/client";
 import { apiEvents, organizationsQuery, queryKeys, subscribe, useOrganizations, useSessionUser } from "../api/queries";
 import type { Organization } from "../api/types";
 import { Notice } from "../components/Notice";
+import { draftStore } from "../drafts/draftStore";
 import { OrgSwitcher } from "../components/OrgSwitcher";
 import { RetryableError } from "../components/RetryableError";
 
@@ -13,7 +14,7 @@ export function AppLayout() {
   const { orgId = "" } = useParams();
   const organizations = useOrganizations();
   const user = useSessionUser().data;
-  useAccessLossHandling(orgId);
+  useAccessLossHandling(orgId, user?.id);
   const signOut = useSignOut();
 
   if (organizations.isPending) {
@@ -63,7 +64,7 @@ export function AppLayout() {
  * An org-scoped 404 can mean the resource is gone or that the caller lost access. Re-read the organization list to
  * tell them apart (KTD15); on revocation drop that organization's cached data and explain why on the picker (R10).
  */
-function useAccessLossHandling(orgId: string) {
+function useAccessLossHandling(orgId: string, userId: string | undefined) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   useEffect(() => {
@@ -85,14 +86,19 @@ function useAccessLossHandling(orgId: string) {
         return;
       }
       const name = before?.find((o) => o.id === orgId)?.name ?? "that organization";
+      // Navigate first, so no mounted observer refetches the removed queries
+      // (docs/solutions/ui-bugs/tanstack-removequeries-before-navigate-refetches.md).
+      await navigate("/", { replace: true, state: { notice: `You no longer have access to ${name}.` } });
       queryClient.removeQueries({ queryKey: ["org", orgId] });
-      navigate("/", { replace: true, state: { notice: `You no longer have access to ${name}.` } });
+      if (userId) {
+        draftStore.clearOrg(userId, orgId);
+      }
     });
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [orgId, queryClient, navigate]);
+  }, [orgId, userId, queryClient, navigate]);
 }
 
 function useSignOut() {

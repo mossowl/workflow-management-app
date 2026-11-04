@@ -8,6 +8,7 @@ import type { Member, Organization } from "../api/types";
 import { RetryableError } from "../components/RetryableError";
 import { useAnnounce } from "../components/StatusRegion";
 import { useFocusOnMount } from "../components/useFocusOnMount";
+import { draftStore } from "../drafts/draftStore";
 
 /** Current members (R31). Administrators can remove a membership after confirming its effect (R9, R30). */
 export function Members() {
@@ -23,7 +24,6 @@ export function Members() {
 
   const remove = useMutation({
     mutationFn: (member: Member) => api(`/api/organizations/${org.id}/members/${member.userId}`, { method: "DELETE" }),
-    meta: { orgId: org.id },
     onSuccess: async (_result, member) => {
       setConfirming(null);
       if (member.userId === me?.id) {
@@ -32,6 +32,7 @@ export function Members() {
         await queryClient.fetchQuery({ ...organizationsQuery, staleTime: 0 }).catch(() => undefined);
         await navigate("/", { replace: true, state: { notice: `You left ${org.name}.` } });
         queryClient.removeQueries({ queryKey: ["org", org.id] });
+        draftStore.clearOrg(member.userId, org.id);
         return;
       }
       announce(`${member.displayName} was removed from ${org.name}.`);

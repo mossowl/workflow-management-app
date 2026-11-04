@@ -76,6 +76,11 @@ test("an administrator who removes herself drops the org's data and re-reads her
   expect(router.state.location.pathname).toBe("/");
   expect(queryClient.getQueryData(queryKeys.organizations)).toEqual([]);
   await vi.waitFor(() => expect(queryClient.getQueryData(queryKeys.members("acme"))).toBeUndefined());
+  // Nothing on screen may still observe the left organization: no request reaches it after the DELETE.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const deleteAt = fetchMock.mock.calls.findIndex(([url, init]) => String(url).endsWith("/members/ada") && init?.method === "DELETE");
+  const afterDelete = fetchMock.mock.calls.slice(deleteAt + 1).map(([url]) => String(url));
+  expect(afterDelete.filter((url) => url.startsWith("/api/organizations/acme"))).toEqual([]);
 });
 
 test("Remove buttons are disabled while a removal is in flight", async () => {

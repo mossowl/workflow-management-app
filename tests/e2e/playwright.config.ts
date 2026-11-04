@@ -7,7 +7,9 @@ export const baseURL = process.env.BASE_URL ?? "http://wma-web:8080";
 export const shortSessionURL = process.env.SHORT_SESSION_URL ?? "http://wma-short:8080";
 
 export default defineConfig({
-  testDir: "specs",
+  // Browser journeys (tests/e2e/specs) and accessibility checks (tests/accessibility/specs) share this runner.
+  testDir: "..",
+  testMatch: ["e2e/specs/**/*.spec.ts", "accessibility/specs/**/*.spec.ts"],
   // One shared database: specs reset it before each test, so they must not run concurrently.
   workers: 1,
   fullyParallel: false,
@@ -19,5 +21,9 @@ export default defineConfig({
     baseURL,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "desktop-1280", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } }],
+  // Every spec runs at both verification widths (R20).
+  projects: [
+    { name: "desktop-1280", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
+    { name: "mobile-375", use: { ...devices["Desktop Chrome"], viewport: { width: 375, height: 812 } } },
+  ],
 });

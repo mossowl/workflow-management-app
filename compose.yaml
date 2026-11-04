@@ -139,6 +139,8 @@ services:
     environment:
       HOME: /tmp
       npm_config_cache: /cache/npm
+      # The accessibility specs live outside tests/e2e and resolve its packages through this path.
+      NODE_PATH: /workspace/tests/e2e/node_modules
       BASE_URL: http://wma-web:8080
       SHORT_SESSION_URL: http://wma-short:8080
     command: ["bash", "-c", "npm ci --no-audit --no-fund && npx playwright test"]

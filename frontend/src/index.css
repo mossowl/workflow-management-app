@@ -97,3 +97,121 @@ select:focus-visible,
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.list-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.ticket-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.ticket-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #ddd;
+}
+
+.ticket-list a {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+
+.ticket-list a[aria-current="page"] {
+  font-weight: bold;
+}
+
+.pager {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.button-link {
+  display: inline-block;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #1a5fb4;
+}
+
+.status {
+  font-size: 0.9em;
+  color: #333;
+}
+
+.ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: center;
+}
+
+.ticket-actions p {
+  margin: 0;
+}
+
+.timeline {
+  padding-left: 1.25rem;
+}
+
+.timeline p {
+  margin: 0.25rem 0;
+}
+
+.comment-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-left: 3px solid #ccc;
+  padding-left: 0.5rem;
+}
+
+textarea {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  max-width: 100%;
+}
+
+input {
+  max-width: 100%;
+}
+
+.field-error {
+  color: #a51d2d;
+  margin: 0;
+}
+
+button.secondary {
+  margin-top: 0.75rem;
+}
+
+/* One column on small screens: an open ticket replaces the list. List beside detail from 1024px (R20). */
+.tickets-split.has-detail .ticket-list-pane {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .tickets-split {
+    display: grid;
+    grid-template-columns: minmax(18rem, 2fr) 3fr;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  .tickets-split.has-detail .ticket-list-pane {
+    display: block;
+  }
+}

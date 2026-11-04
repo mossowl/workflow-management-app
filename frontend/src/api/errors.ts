@@ -3,6 +3,9 @@ export const errorCodes = {
   antiforgery: "antiforgery",
   invalidCredentials: "invalid_credentials",
   lastAdministrator: "last_administrator",
+  versionConflict: "version_conflict",
+  idempotencyMismatch: "idempotency_mismatch",
+  invalidCursor: "invalid_cursor",
 } as const;
 
 /** An RFC 9457 problem from the API (contracts/errors.md). Code on `code`, never on `title`. */
@@ -12,6 +15,8 @@ export class ApiError extends Error {
     readonly code: string,
     readonly requestId: string | undefined,
     readonly errors: Record<string, string[]> = {},
+    /** The whole problem body, for code-specific fields such as `currentVersion` or `originalResourceId`. */
+    readonly body: Record<string, unknown> = {},
   ) {
     super(`${status} ${code}`);
     this.name = "ApiError";
@@ -23,10 +28,10 @@ export function isApiError(error: unknown, status?: number): error is ApiError {
 }
 
 export async function toApiError(response: Response): Promise<ApiError> {
-  const body = (await response.json().catch(() => ({}))) as {
+  const body = (await response.json().catch(() => ({}))) as Record<string, unknown> & {
     code?: string;
     requestId?: string;
     errors?: Record<string, string[]>;
   };
-  return new ApiError(response.status, body.code ?? "unknown", body.requestId ?? undefined, body.errors);
+  return new ApiError(response.status, body.code ?? "unknown", body.requestId ?? undefined, body.errors, body);
 }

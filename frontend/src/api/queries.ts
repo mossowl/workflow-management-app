@@ -1,44 +1,22 @@
-import { QueryCache, MutationCache, QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
+import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 import { isApiError } from "./errors";
-import type { Member, Organization, SessionUser } from "./types";
+import type { Member, Organization, Page, SessionUser, Ticket, TicketDetail } from "./types";
 
-type Listener<T> = (value: T) => void;
-
-/** Cross-cutting API outcomes the shell reacts to: a lost session, and an org-scoped 404 that may mean revocation. */
-export const apiEvents = {
-  unauthorized: new Set<Listener<void>>(),
-  orgNotFound: new Set<Listener<string>>(),
-};
-
-export function subscribe<T>(listeners: Set<Listener<T>>, listener: Listener<T>): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export { apiEvents, subscribe } from "./events";
 
 /** Org-scoped query keys start with ["org", orgId] (KTD15), so revocation can drop exactly that organization's data. */
 export const queryKeys = {
   session: ["session"] as const,
   organizations: ["organizations"] as const,
   members: (orgId: string) => ["org", orgId, "members"] as const,
+  ticketLists: (orgId: string) => ["org", orgId, "tickets"] as const,
+  tickets: (orgId: string, query: string) => ["org", orgId, "tickets", query] as const,
+  ticket: (orgId: string, ticketId: string) => ["org", orgId, "ticket", ticketId] as const,
 };
-
-function report(error: Error, orgId: string | undefined) {
-  if (isApiError(error, 401)) {
-    apiEvents.unauthorized.forEach((listener) => listener());
-  } else if (isApiError(error, 404) && orgId) {
-    apiEvents.orgNotFound.forEach((listener) => listener(orgId));
-  }
-}
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
-    queryCache: new QueryCache({
-      onError: (error, query) => report(error, query.queryKey[0] === "org" ? String(query.queryKey[1]) : undefined),
-    }),
-    mutationCache: new MutationCache({
-      onError: (error, _variables, _context, mutation) => report(error, mutation.meta?.orgId as string | undefined),
-    }),
     defaultOptions: {
       queries: {
         // Client errors are answers, not glitches; only retry what might succeed next time.
@@ -83,5 +61,20 @@ export function useMembers(orgId: string) {
   return useQuery({
     queryKey: queryKeys.members(orgId),
     queryFn: () => api<Member[]>(`/api/organizations/${orgId}/members`),
+  });
+}
+
+/** `query` is the list's API query string (filters and cursor), which also keys the cache. */
+export function useTickets(orgId: string, query: string) {
+  return useQuery({
+    queryKey: queryKeys.tickets(orgId, query),
+    queryFn: () => api<Page<Ticket>>(`/api/organizations/${orgId}/tickets${query ? `?${query}` : ""}`),
+  });
+}
+
+export function useTicketDetail(orgId: string, ticketId: string) {
+  return useQuery({
+    queryKey: queryKeys.ticket(orgId, ticketId),
+    queryFn: () => api<TicketDetail>(`/api/organizations/${orgId}/tickets/${ticketId}`),
   });
 }

@@ -15,4 +15,38 @@ export async function signIn(page: Page, userName: string, password = DEMO_PASSW
   await page.getByRole("button", { name: /^Sign in/ }).click();
 }
 
+/** Signs in and waits until the app has a session (and a refreshed anti-forgery token), so API calls can follow. */
+export async function signInAndWait(page: Page, userName: string) {
+  await signIn(page, userName);
+  await expect(page.getByRole("button", { name: "Sign out" }).or(page.getByRole("heading", { name: "Choose an organization" }))).toBeVisible();
+}
+
 export const orgHeading = (page: Page, org: string) => page.getByRole("heading", { level: 1, name: `${org} tickets` });
+
+export const ACME = "0199a000-0000-7000-8000-000000000001";
+
+/** API calls from inside the signed-in browser context: same cookies, plus the anti-forgery header the SPA sends. */
+async function xsrf(page: Page): Promise<Record<string, string>> {
+  const token = decodeURIComponent((await page.context().cookies()).find((c) => c.name === "XSRF-TOKEN")?.value ?? "");
+  return { "X-XSRF-TOKEN": token };
+}
+
+export async function apiCreateTicket(page: Page, title: string, extra: Record<string, unknown> = {}, orgId = ACME) {
+  const response = await page.request.post(`/api/organizations/${orgId}/tickets`, {
+    data: { title, description: "", ...extra },
+    headers: { ...(await xsrf(page)), "Idempotency-Key": crypto.randomUUID() },
+  });
+  expect(response.status()).toBe(201);
+  return (await response.json()) as { id: string; version: number };
+}
+
+export async function apiTickets(page: Page, orgId = ACME): Promise<{ id: string; title: string; status: string }[]> {
+  const response = await page.request.get(`/api/organizations/${orgId}/tickets?pageSize=100`);
+  expect(response.status()).toBe(200);
+  return (await response.json()).items;
+}
+
+/** The main landmark: user-visible content, excluding the polite live region (docs/solutions, live-region flake). */
+export const main = (page: Page) => page.getByRole("main");
+
+export const ticketLink = (page: Page, title: string) => main(page).getByRole("link", { name: title, exact: true });
