@@ -8,7 +8,8 @@ namespace WorkflowApp.Application.Idempotency;
 
 /// <summary>
 /// Reserves an idempotency key inside the mutation's transaction (R16, KTD9). Call after authorization and
-/// validation, so invalid requests never reserve a key, and before any other write.
+/// validation, so invalid requests never reserve a key, and before any other write. The reservation records the
+/// result (status and the resource's pre-generated ID) up front; it commits or rolls back with the mutation.
 /// </summary>
 public static class IdempotencyGate
 {
@@ -19,8 +20,8 @@ public static class IdempotencyGate
 
     public abstract record Reservation
     {
-        /// <summary>This request owns the key; complete it before committing.</summary>
-        public sealed record Reserved(Guid RecordId) : Reservation;
+        /// <summary>This request owns the key and must now perform the mutation.</summary>
+        public sealed record Reserved : Reservation;
 
         /// <summary>The same request already committed: answer with its result.</summary>
         public sealed record Replay(int StatusCode, Guid ResourceId) : Reservation;
@@ -36,8 +37,8 @@ public static class IdempotencyGate
     public static byte[] HashOf(object canonicalPayload) => SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonicalPayload));
 
     public static async Task<Reservation> ReserveAsync(
-        AppDbContext db, Guid orgId, Guid actorId, string operation, string key, byte[] requestHash, DateTimeOffset now,
-        CancellationToken cancellationToken)
+        AppDbContext db, Guid orgId, Guid actorId, string operation, string key, byte[] requestHash,
+        int statusCode, Guid resourceId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         // A concurrent duplicate waits on the first transaction's uncommitted unique entry; bound that wait.
         await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '5s'", cancellationToken);
@@ -48,10 +49,10 @@ public static class IdempotencyGate
             // returns nothing.
             reserved = await db.Database.SqlQuery<Guid>($"""
                 INSERT INTO idempotency_records (id, org_id, actor_id, operation, key, request_hash, status_code, resource_id, created_at)
-                VALUES ({Guid.CreateVersion7(now)}, {orgId}, {actorId}, {operation}, {key}, {requestHash}, 0, NULL, {now})
+                VALUES ({Guid.CreateVersion7(now)}, {orgId}, {actorId}, {operation}, {key}, {requestHash}, {statusCode}, {resourceId}, {now})
                 ON CONFLICT (org_id, actor_id, operation, key) DO UPDATE
-                    SET id = EXCLUDED.id, request_hash = EXCLUDED.request_hash, status_code = 0, resource_id = NULL,
-                        created_at = EXCLUDED.created_at
+                    SET id = EXCLUDED.id, request_hash = EXCLUDED.request_hash, status_code = EXCLUDED.status_code,
+                        resource_id = EXCLUDED.resource_id, created_at = EXCLUDED.created_at
                     WHERE idempotency_records.created_at < {now - Retention}
                 RETURNING id AS "Value"
                 """).ToListAsync(cancellationToken);
@@ -64,7 +65,7 @@ public static class IdempotencyGate
 
         if (reserved.Count == 1)
         {
-            return new Reservation.Reserved(reserved[0]);
+            return new Reservation.Reserved();
         }
         var existing = await db.IdempotencyRecords.AsNoTracking()
             .SingleAsync(r => r.OrgId == orgId && r.ActorId == actorId && r.Operation == operation && r.Key == key, cancellationToken);
@@ -73,8 +74,16 @@ public static class IdempotencyGate
             : new Reservation.Mismatch(existing.ResourceId!.Value);
     }
 
-    /// <summary>Records the committed result on the reservation, in the same transaction as the mutation.</summary>
-    public static Task CompleteAsync(AppDbContext db, Guid recordId, int statusCode, Guid resourceId, CancellationToken cancellationToken) =>
-        db.IdempotencyRecords.Where(r => r.Id == recordId)
-            .ExecuteUpdateAsync(set => set.SetProperty(r => r.StatusCode, statusCode).SetProperty(r => r.ResourceId, resourceId), cancellationToken);
+    /// <summary>
+    /// The answer when the key already exists: the original result (replayed), a mismatch naming the original, or
+    /// "in progress". Null when this request reserved the key and should go on to mutate.
+    /// </summary>
+    public static async Task<CommandResult<T>?> AnswerExistingAsync<T>(Reservation reservation, Func<Guid, Task<T>> loadOriginal) =>
+        reservation switch
+        {
+            Reservation.Replay replay => CommandResult<T>.Ok(await loadOriginal(replay.ResourceId), replayed: true),
+            Reservation.Mismatch mismatch => CommandResult<T>.Fail(ProblemKind.IdempotencyMismatch, detail: mismatch.OriginalResourceId),
+            Reservation.InProgress => CommandResult<T>.Fail(ProblemKind.RequestInProgress),
+            _ => null,
+        };
 }

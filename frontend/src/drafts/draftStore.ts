@@ -53,10 +53,12 @@ function remove(key: string) {
 }
 
 /** Form drafts and their idempotency keys in sessionStorage, so a retry after any failure reuses the key. */
+function forget(scope: DraftScope) {
+  remove(storageKey(scope));
+}
+
 export const draftStore = {
-  load<T>(scope: DraftScope): Draft<T> | undefined {
-    return read<T>(scope);
-  },
+  load: read,
 
   save<T>(scope: DraftScope, values: T) {
     write(scope, { ...read<T>(scope), values });
@@ -74,13 +76,10 @@ export const draftStore = {
   },
 
   /** After a 2xx: the draft is done, and the next submission is a new request with a new key. */
-  completed(scope: DraftScope) {
-    remove(storageKey(scope));
-  },
+  completed: forget,
 
-  discard(scope: DraftScope) {
-    remove(storageKey(scope));
-  },
+  /** The user threw the draft away; any reserved key goes with it. */
+  discard: forget,
 
   /**
    * The key already created something from a different payload. Treat the original as committed: drop the key,

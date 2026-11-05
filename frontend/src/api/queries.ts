@@ -3,8 +3,6 @@ import { api } from "./client";
 import { isApiError } from "./errors";
 import type { Member, Organization, Page, SessionUser, Ticket, TicketDetail } from "./types";
 
-export { apiEvents, subscribe } from "./events";
-
 /** Org-scoped query keys start with ["org", orgId] (KTD15), so revocation can drop exactly that organization's data. */
 export const queryKeys = {
   session: ["session"] as const,

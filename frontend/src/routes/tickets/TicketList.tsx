@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link, Outlet, useOutletContext, useParams, useSearchParams } from "react-router";
-import { isApiError, errorCodes } from "../../api/errors";
+import { errorCodes, hasCode } from "../../api/errors";
 import { useMembers, useTickets } from "../../api/queries";
 import { statusLabels, type Member, type Organization, type TicketStatus } from "../../api/types";
 import { RetryableError } from "../../components/RetryableError";
@@ -31,17 +31,19 @@ export function TicketList() {
   const members = useMembers(org.id);
   const announce = useAnnounce();
   const status = params.get("status") ?? "";
+  // The server refused the cursor (an older page, or other filters): handled by restarting, not shown as an error.
+  const staleCursor = hasCode(tickets.error, errorCodes.invalidCursor);
   const assignee = params.get("assignee") ?? "";
 
   // A cursor from an older page or other filters is refused by the server: restart from page 1 (KTD11).
   useEffect(() => {
-    if (isApiError(tickets.error) && tickets.error.code === errorCodes.invalidCursor) {
+    if (staleCursor) {
       const next = new URLSearchParams(params);
       next.delete("cursor");
       setParams(next, { replace: true });
       announce("That page is no longer available. Showing the first page.");
     }
-  }, [tickets.error, params, setParams, announce]);
+  }, [staleCursor, params, setParams, announce]);
 
   function setFilter(name: "status" | "assignee", value: string) {
     const next = new URLSearchParams(params);
@@ -96,7 +98,7 @@ export function TicketList() {
         </form>
 
         {tickets.isPending && <p className="loading">Loading tickets…</p>}
-        {tickets.isError && !(isApiError(tickets.error) && tickets.error.code === errorCodes.invalidCursor) && (
+        {tickets.isError && !staleCursor && (
           <RetryableError error={tickets.error} onRetry={() => tickets.refetch()} what="the tickets" />
         )}
         {tickets.data && tickets.data.items.length === 0 && (

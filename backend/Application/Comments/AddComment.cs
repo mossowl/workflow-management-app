@@ -36,29 +36,25 @@ public sealed class AddComment(AppDbContext db, TimeProvider clock)
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             if (!await MembershipLocks.ShareMembershipAsync(db, orgId, actorId, cancellationToken)
-                || await db.Tickets.SingleOrDefaultAsync(t => t.OrgId == orgId && t.Id == ticketId, cancellationToken) is not { } ticket)
+                || !await db.Tickets.AnyAsync(t => t.OrgId == orgId && t.Id == ticketId, cancellationToken))
             {
                 return CommandResult<CommentView>.Fail(ProblemKind.NotFound);
             }
 
             var now = clock.UtcNowMicros();
-            var reservation = await IdempotencyGate.ReserveAsync(db, orgId, actorId, Operation, idempotencyKey!, hash, now, cancellationToken);
-            switch (reservation)
+            var commentId = Guid.CreateVersion7(now);
+            var reservation = await IdempotencyGate.ReserveAsync(
+                db, orgId, actorId, Operation, idempotencyKey!, hash, StatusCodes.Status201Created, commentId, now, cancellationToken);
+            if (await IdempotencyGate.AnswerExistingAsync(reservation, async originalId =>
+                    View(await db.Comments.AsNoTracking().SingleAsync(c => c.OrgId == orgId && c.Id == originalId, cancellationToken))) is { } existing)
             {
-                case IdempotencyGate.Reservation.Replay replay:
-                    var original = await db.Comments.AsNoTracking().SingleAsync(c => c.OrgId == orgId && c.Id == replay.ResourceId, cancellationToken);
-                    return CommandResult<CommentView>.Ok(View(original), replayed: true);
-                case IdempotencyGate.Reservation.Mismatch mismatch:
-                    return CommandResult<CommentView>.Fail(ProblemKind.IdempotencyMismatch, detail: mismatch.OriginalResourceId);
-                case IdempotencyGate.Reservation.InProgress:
-                    return CommandResult<CommentView>.Fail(ProblemKind.RequestInProgress);
+                return existing;
             }
 
-            var comment = new Comment { Id = Guid.CreateVersion7(now), OrgId = orgId, TicketId = ticketId, AuthorId = actorId, Body = text, CreatedAt = now };
+            var comment = new Comment { Id = commentId, OrgId = orgId, TicketId = ticketId, AuthorId = actorId, Body = text, CreatedAt = now };
             db.Comments.Add(comment);
-            db.ActivityEvents.Add(TicketEvents.New(ticket, actorId, ActivityKinds.Commented, new { commentId = comment.Id }, now));
+            db.ActivityEvents.Add(TicketEvents.New(orgId, ticketId, actorId, ActivityKinds.Commented, new { commentId }, now));
             await db.SaveChangesAsync(cancellationToken);
-            await IdempotencyGate.CompleteAsync(db, ((IdempotencyGate.Reservation.Reserved)reservation).RecordId, StatusCodes.Status201Created, comment.Id, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return CommandResult<CommentView>.Ok(View(comment));
         });

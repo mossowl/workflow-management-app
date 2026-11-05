@@ -23,9 +23,6 @@ public sealed record UpdateTicketInput(int? ExpectedVersion, string? Title, stri
 /// </summary>
 public sealed class UpdateTicket(AppDbContext db, TimeProvider clock)
 {
-    private static readonly Dictionary<string, TicketStatus> StatusNames =
-        Enum.GetValues<TicketStatus>().ToDictionary(StoredEnum.Name);
-
     public async Task<CommandResult<TicketView>> ExecuteAsync(
         Guid orgId, Guid actorId, Guid ticketId, UpdateTicketInput input, CancellationToken cancellationToken)
     {
@@ -47,13 +44,13 @@ public sealed class UpdateTicket(AppDbContext db, TimeProvider clock)
         }
         if (input.Status is not null)
         {
-            if (StatusNames.TryGetValue(input.Status, out var parsed))
+            if (StatusRules.TryParse(input.Status, out var parsed))
             {
                 status = parsed;
             }
             else
             {
-                errors.Add("status", "Use open, in_progress, or resolved.");
+                errors.Add("status", StatusRules.UnknownStatusMessage);
             }
         }
         if (errors.Any)

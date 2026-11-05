@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
-import { errorCodes, isApiError } from "../api/errors";
+import { errorCodes, hasCode, originalResourceId } from "../api/errors";
 import { queryKeys, useSessionUser } from "../api/queries";
 import type { Comment } from "../api/types";
 import { useAnnounce } from "../components/StatusRegion";
@@ -48,8 +48,8 @@ export function CommentForm({ orgId, ticketId }: { orgId: string; ticketId: stri
       announce("Comment added.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.ticket(orgId, ticketId) });
     } catch (error) {
-      if (isApiError(error) && error.code === errorCodes.idempotencyMismatch) {
-        draftStore.recordMismatch(scope, String(error.body.originalResourceId));
+      if (hasCode(error, errorCodes.idempotencyMismatch)) {
+        draftStore.recordMismatch(scope, originalResourceId(error));
         setMessage("An earlier version of this comment was already posted. Your edited text is kept as a new draft.");
         void queryClient.invalidateQueries({ queryKey: queryKeys.ticket(orgId, ticketId) });
       } else {

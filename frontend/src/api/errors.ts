@@ -1,3 +1,5 @@
+import type { Ticket } from "./types";
+
 /** Problem codes the client branches on (contracts/errors.md). */
 export const errorCodes = {
   antiforgery: "antiforgery",
@@ -25,6 +27,20 @@ export class ApiError extends Error {
 
 export function isApiError(error: unknown, status?: number): error is ApiError {
   return error instanceof ApiError && (status === undefined || error.status === status);
+}
+
+export function hasCode(error: unknown, code: string): error is ApiError {
+  return isApiError(error) && error.code === code;
+}
+
+/** For a 409 version_conflict: the ticket as it is now. */
+export function conflictTicket(error: ApiError): Ticket {
+  return error.body.ticket as Ticket;
+}
+
+/** For a 409 idempotency_mismatch: what the key already created. */
+export function originalResourceId(error: ApiError): string {
+  return String(error.body.originalResourceId);
 }
 
 export async function toApiError(response: Response): Promise<ApiError> {

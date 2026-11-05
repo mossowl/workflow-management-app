@@ -13,8 +13,6 @@ public sealed record Page<T>(IReadOnlyList<T> Items, string? NextCursor);
 /// </summary>
 public sealed class ListTickets(AppDbContext db)
 {
-    private static readonly Dictionary<string, TicketStatus> StatusNames = Enum.GetValues<TicketStatus>().ToDictionary(StoredEnum.Name);
-
     public async Task<CommandResult<Page<TicketView>>> ExecuteAsync(
         Guid orgId, Guid actorId, string? status, string? assignee, string? cursor, int? pageSize, CancellationToken cancellationToken)
     {
@@ -22,13 +20,13 @@ public sealed class ListTickets(AppDbContext db)
         TicketStatus? statusFilter = null;
         if (!string.IsNullOrEmpty(status))
         {
-            if (StatusNames.TryGetValue(status, out var parsed))
+            if (StatusRules.TryParse(status, out var parsed))
             {
                 statusFilter = parsed;
             }
             else
             {
-                errors.Add("status", "Use open, in_progress, or resolved.");
+                errors.Add("status", StatusRules.UnknownStatusMessage);
             }
         }
         var assigneeFilter = AssigneeFilter.Parse(assignee, actorId);
@@ -50,11 +48,11 @@ public sealed class ListTickets(AppDbContext db)
         Cursor.Position? after = null;
         if (!string.IsNullOrEmpty(cursor))
         {
-            if (!Cursor.TryDecode(cursor, filterHash, out var position))
+            if (!Cursor.TryDecode(cursor, filterHash, out var decoded))
             {
                 return CommandResult<Page<TicketView>>.Fail(ProblemKind.InvalidCursor);
             }
-            after = position;
+            after = decoded;
         }
 
         var query = db.Tickets.AsNoTracking().Where(t => t.OrgId == orgId);
@@ -68,9 +66,9 @@ public sealed class ListTickets(AppDbContext db)
             { UserId: { } userId } => query.Where(t => t.AssigneeId == userId),
             _ => query,
         };
-        if (after is { } position2)
+        if (after is { } position)
         {
-            query = query.Where(t => EF.Functions.LessThan(ValueTuple.Create(t.CreatedAt, t.Id), ValueTuple.Create(position2.CreatedAt, position2.Id)));
+            query = query.Where(t => EF.Functions.LessThan(ValueTuple.Create(t.CreatedAt, t.Id), ValueTuple.Create(position.CreatedAt, position.Id)));
         }
         var rows = await query
             .OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id)

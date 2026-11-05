@@ -1,3 +1,4 @@
+using WorkflowApp.Persistence;
 using WorkflowApp.Persistence.Entities;
 
 namespace WorkflowApp.Application.Tickets;
@@ -13,4 +14,9 @@ public static class StatusRules
     };
 
     public static bool IsAllowed(TicketStatus from, TicketStatus to) => Next(from) == to;
+
+    public const string UnknownStatusMessage = "Use open, in_progress, or resolved.";
+
+    /// <summary>Parses a status by its wire name (<c>open</c>, <c>in_progress</c>, <c>resolved</c>).</summary>
+    public static bool TryParse(string? name, out TicketStatus status) => StoredEnum.TryParse(name, out status);
 }

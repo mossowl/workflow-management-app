@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
-import { apiEvents, queryKeys, startSession, subscribe, useSessionUser } from "../api/queries";
+import { apiEvents, subscribe } from "../api/events";
+import { queryKeys, startSession, useSessionUser } from "../api/queries";
 import { RetryableError } from "../components/RetryableError";
 import { SignInForm } from "../components/SignInForm";
 import { useFocusOnMount } from "../components/useFocusOnMount";

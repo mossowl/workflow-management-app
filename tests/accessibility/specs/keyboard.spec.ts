@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { main, resetData } from "../../e2e/specs/helpers";
+import { DEMO_PASSWORD, main, resetData } from "../../e2e/specs/helpers";
 
 test.beforeEach(async ({ request }) => {
   await resetData(request);
@@ -25,7 +25,7 @@ test("the full journey with the keyboard only, with visible focus at every step"
   await tabTo(page, page.getByLabel("User name"));
   await page.keyboard.type("ada");
   await tabTo(page, page.getByLabel("Password"));
-  await page.keyboard.type("Demo-pass-1");
+  await page.keyboard.type(DEMO_PASSWORD);
   await page.keyboard.press("Enter");
 
   await expect(main(page).getByRole("heading", { name: "Acme tickets" })).toBeVisible();

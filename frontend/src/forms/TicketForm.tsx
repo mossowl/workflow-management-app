@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { Member } from "../api/types";
 import { FieldError, describedBy } from "./FieldError";
-import { descriptionErrors, fieldLimits, titleErrors } from "./limits";
+import { AssigneeSelect } from "./AssigneeSelect";
+import { fieldLimits, ticketFieldErrors } from "./limits";
 import { describeSubmitError, type FieldErrors } from "./submitErrors";
 
 export interface TicketFormValues {
@@ -11,7 +12,7 @@ export interface TicketFormValues {
   assigneeId: string;
 }
 
-/** The create-ticket form. Validates with the shared limits first, then shows the server's field errors (R17). */
+/** Title, description and assignee for a new ticket. Validates with the shared limits first, then shows the server's field errors (R17). */
 export function TicketForm({
   values,
   onChange,
@@ -31,8 +32,8 @@ export function TicketForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const local = { title: titleErrors(values.title), description: descriptionErrors(values.description) };
-    if (local.title.length || local.description.length) {
+    const local = ticketFieldErrors(values);
+    if (local) {
       setFieldErrors(local);
       setMessage("Fix the highlighted fields and try again.");
       return;
@@ -83,40 +84,18 @@ export function TicketForm({
       </div>
       <div className="field">
         <label htmlFor="ticket-assignee">Assignee</label>
-        <AssigneeOptions id="ticket-assignee" members={members} value={values.assigneeId} onChange={(assigneeId) => onChange({ ...values, assigneeId })} errors={fieldErrors.assigneeId} />
+        <AssigneeSelect
+          id="ticket-assignee"
+          members={members}
+          value={values.assigneeId}
+          onChange={(assigneeId) => onChange({ ...values, assigneeId })}
+          errors={fieldErrors.assigneeId}
+        />
         <FieldError id="ticket-assignee-error" messages={fieldErrors.assigneeId} />
       </div>
       <button type="submit" disabled={submitting}>
         {submitting ? "Saving…" : submitLabel}
       </button>
     </form>
-  );
-}
-
-/** "Unassigned" plus the organization's current members, the only valid assignees (R31). */
-export function AssigneeOptions({
-  id,
-  members,
-  value,
-  onChange,
-  errors,
-  disabled,
-}: {
-  id: string;
-  members: Member[];
-  value: string;
-  onChange: (assigneeId: string) => void;
-  errors?: string[];
-  disabled?: boolean;
-}) {
-  return (
-    <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} {...describedBy(`${id}-error`, errors)}>
-      <option value="">Unassigned</option>
-      {members.map((member) => (
-        <option key={member.userId} value={member.userId}>
-          {member.displayName}
-        </option>
-      ))}
-    </select>
   );
 }

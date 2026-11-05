@@ -1,18 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link, useOutletContext, useParams, useSearchParams } from "react-router";
 import { api } from "../../api/client";
-import { errorCodes, isApiError } from "../../api/errors";
+import { conflictTicket, errorCodes, hasCode, isApiError } from "../../api/errors";
 import { useMembers, useSessionUser, useTicketDetail } from "../../api/queries";
-import { nextStatus, statusLabels, type Organization, type Page, type Ticket, type TimelineEntry } from "../../api/types";
+import { nextStatus, statusLabels, type Organization, type Page, type Ticket, type TicketStatus, type TimelineEntry } from "../../api/types";
 import { RetryableError } from "../../components/RetryableError";
 import { useAnnounce } from "../../components/StatusRegion";
 import { CommentForm } from "../../forms/CommentForm";
 import { ConflictPanel, reapply, type EditableFields } from "../../forms/ConflictPanel";
 import { FieldError, describedBy } from "../../forms/FieldError";
-import { descriptionErrors, fieldLimits, titleErrors } from "../../forms/limits";
+import { fieldLimits, ticketFieldErrors } from "../../forms/limits";
 import { describeSubmitError, type FieldErrors } from "../../forms/submitErrors";
-import { AssigneeOptions } from "../../forms/TicketForm";
+import { AssigneeSelect } from "../../forms/AssigneeSelect";
 import { showTicket, usePatchTicket } from "./useTicketMutations";
 
 /** One ticket: fields, forward-only status, assignee, edit with version check, timeline, comments (F2, F3). */
@@ -51,13 +51,13 @@ function TicketView({ org, ticket, createdBy, timeline }: { org: Organization; t
   const announce = useAnnounce();
   const next = nextStatus[ticket.status];
 
-  async function quickChange(change: { status?: string; assigneeId?: string | null }, done: string) {
+  async function quickChange(change: { status?: TicketStatus; assigneeId?: string | null }, done: string) {
     try {
       await patch.mutateAsync({ expectedVersion: ticket.version, ...change });
       announce(done);
     } catch (error) {
-      if (isApiError(error) && error.code === errorCodes.versionConflict) {
-        showTicket(queryClient, org.id, error.body.ticket as Ticket);
+      if (hasCode(error, errorCodes.versionConflict)) {
+        showTicket(queryClient, org.id, conflictTicket(error));
         announce("Someone else changed this ticket. Showing the latest version; try again.");
       } else if (!isApiError(error, 401)) {
         announce(describeSubmitError(error).message ?? "");
@@ -82,7 +82,7 @@ function TicketView({ org, ticket, createdBy, timeline }: { org: Organization; t
         )}
         <div className="field inline">
           <label htmlFor="detail-assignee">Assignee</label>
-          <AssigneeOptions
+          <AssigneeSelect
             id="detail-assignee"
             members={members.data ?? []}
             value={ticket.assigneeId ?? ""}
@@ -114,7 +114,8 @@ function EditTicket({ org, ticket }: { org: Organization; ticket: Ticket }) {
   const [message, setMessage] = useState<string | null>(null);
   const dirty = values.title !== base.fields.title || values.description !== base.fields.description;
 
-  // Another change (status, assignee) moved the version while this form is untouched: follow it.
+  // Another change (status, assignee) moved the version while this form is untouched: follow it. Adjusting
+  // state during render is React's pattern for state derived from changing props; it re-renders before painting.
   if (!dirty && !conflict && base.version !== ticket.version) {
     setBase({ version: ticket.version, fields: fromTicket(ticket) });
     setValues(fromTicket(ticket));
@@ -122,8 +123,8 @@ function EditTicket({ org, ticket }: { org: Organization; ticket: Ticket }) {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    const local = { title: titleErrors(values.title), description: descriptionErrors(values.description) };
-    if (local.title.length || local.description.length) {
+    const local = ticketFieldErrors(values);
+    if (local) {
       setErrors(local);
       setMessage("Fix the highlighted fields and try again.");
       return;
@@ -140,8 +141,8 @@ function EditTicket({ org, ticket }: { org: Organization; ticket: Ticket }) {
       setBase({ version: saved.version, fields: fromTicket(saved) });
       setValues(fromTicket(saved));
     } catch (error) {
-      if (isApiError(error) && error.code === errorCodes.versionConflict) {
-        setConflict(error.body.ticket as Ticket);
+      if (hasCode(error, errorCodes.versionConflict)) {
+        setConflict(conflictTicket(error));
         return;
       }
       const described = describeSubmitError(error);
@@ -209,21 +210,24 @@ function EditTicket({ org, ticket }: { org: Organization; ticket: Ticket }) {
 
 /** Activity and comments as one chronological list (R13), with later pages on demand. */
 function Timeline({ org, ticketId, firstPage }: { org: Organization; ticketId: string; firstPage: Page<TimelineEntry> }) {
-  const [more, setMore] = useState<TimelineEntry[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
+  // Pages loaded after the first; `null` until "Show more" is used. The first page refreshes on its own.
+  const [later, setLater] = useState<Page<TimelineEntry> | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const me = useSessionUser().data;
-  const nextCursor = cursor ?? firstPage.nextCursor;
-  const entries = [...firstPage.items, ...more.filter((e) => !firstPage.items.some((f) => f.id === e.id))];
+  const nextCursor = later ? later.nextCursor : firstPage.nextCursor;
+  const entries = useMemo(() => {
+    const seen = new Set(firstPage.items.map((e) => e.id));
+    return [...firstPage.items, ...(later?.items ?? []).filter((e) => !seen.has(e.id))];
+  }, [firstPage.items, later]);
 
   async function loadMore() {
+    if (!nextCursor) return;
     setLoading(true);
     setError(null);
     try {
-      const page = await api<Page<TimelineEntry>>(`/api/organizations/${org.id}/tickets/${ticketId}/timeline?cursor=${encodeURIComponent(nextCursor!)}`);
-      setMore((previous) => [...previous, ...page.items]);
-      setCursor(page.nextCursor);
+      const page = await api<Page<TimelineEntry>>(`/api/organizations/${org.id}/tickets/${ticketId}/timeline?cursor=${encodeURIComponent(nextCursor)}`);
+      setLater((previous) => ({ items: [...(previous?.items ?? []), ...page.items], nextCursor: page.nextCursor }));
     } catch (caught) {
       setError(caught);
     } finally {
@@ -246,7 +250,7 @@ function Timeline({ org, ticketId, firstPage }: { org: Organization; ticketId: s
         ))}
       </ol>
       {error !== null && <RetryableError error={error} onRetry={loadMore} what="more activity" />}
-      {nextCursor && (cursor !== null || firstPage.nextCursor) && (
+      {nextCursor && (
         <button type="button" onClick={loadMore} disabled={loading}>
           {loading ? "Loading…" : "Show more activity"}
         </button>

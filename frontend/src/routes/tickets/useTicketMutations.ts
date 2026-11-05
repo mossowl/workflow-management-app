@@ -1,14 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { queryKeys } from "../../api/queries";
-import type { Ticket, TicketDetail } from "../../api/types";
+import type { Ticket, TicketDetail, TicketStatus } from "../../api/types";
 
 export interface TicketPatch {
   expectedVersion: number;
   title?: string;
   description?: string;
   assigneeId?: string | null;
-  status?: string;
+  status?: TicketStatus;
 }
 
 /** PATCH with the version the user saw (R15). Success refreshes the ticket, its timeline, and the lists. */

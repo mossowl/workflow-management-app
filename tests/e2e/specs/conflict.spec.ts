@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { apiCreateTicket, main, resetData, signIn, signInAndWait } from "./helpers";
+import { ACME, apiCreateTicket, main, resetData, signIn, signInAndWait } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
   await resetData(request);
@@ -11,7 +11,7 @@ test("two editors from the same version: the second sees the conflict with the d
   await x.goto("/");
   await signInAndWait(x, "ada");
   const ticket = await apiCreateTicket(x, "Printer jammed");
-  const url = `/orgs/0199a000-0000-7000-8000-000000000001/tickets/${ticket.id}`;
+  const url = `/orgs/${ACME}/tickets/${ticket.id}`;
   await x.goto(url);
 
   const y = await (await browser.newContext()).newPage();
@@ -43,7 +43,7 @@ test("saving unchanged values says No changes and keeps the version", async ({ p
   await page.goto("/");
   await signInAndWait(page, "ada");
   const ticket = await apiCreateTicket(page, "Printer jammed");
-  await page.goto(`/orgs/0199a000-0000-7000-8000-000000000001/tickets/${ticket.id}`);
+  await page.goto(`/orgs/${ACME}/tickets/${ticket.id}`);
 
   await main(page).getByLabel("Title").fill("Printer jammed ");
   await main(page).getByRole("button", { name: "Save changes" }).click();

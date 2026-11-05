@@ -30,27 +30,34 @@ public sealed class GetTicketDetail(AppDbContext db)
         {
             return CommandResult<TicketDetail>.Fail(ProblemKind.NotFound);
         }
-        var timeline = await ReadTimelineAsync(orgId, ticketId, after: null, cancellationToken);
-        var creator = (await PeopleAsync(orgId, [ticket.CreatedById], cancellationToken))[ticket.CreatedById];
-        return CommandResult<TicketDetail>.Ok(new TicketDetail(TicketView.From(ticket), creator, timeline));
+        var (timeline, people) = await ReadTimelineAsync(orgId, ticketId, after: null, cancellationToken, alsoResolve: ticket.CreatedById);
+        return CommandResult<TicketDetail>.Ok(new TicketDetail(TicketView.From(ticket), people[ticket.CreatedById], timeline));
     }
 
+    /// <summary>A timeline page after <paramref name="cursor"/>, or the first page without one.</summary>
     public async Task<CommandResult<Page<TimelineEntry>>> TimelinePageAsync(Guid orgId, Guid ticketId, string? cursor, CancellationToken cancellationToken)
     {
+        Cursor.Position? after = null;
+        if (!string.IsNullOrEmpty(cursor))
+        {
+            if (!Cursor.TryDecode(cursor, TimelineHash(ticketId), out var decoded))
+            {
+                return CommandResult<Page<TimelineEntry>>.Fail(ProblemKind.InvalidCursor);
+            }
+            after = decoded;
+        }
         if (!await db.Tickets.AnyAsync(t => t.OrgId == orgId && t.Id == ticketId, cancellationToken))
         {
             return CommandResult<Page<TimelineEntry>>.Fail(ProblemKind.NotFound);
         }
-        if (!Cursor.TryDecode(cursor, TimelineHash(ticketId), out var position))
-        {
-            return CommandResult<Page<TimelineEntry>>.Fail(ProblemKind.InvalidCursor);
-        }
-        return CommandResult<Page<TimelineEntry>>.Ok(await ReadTimelineAsync(orgId, ticketId, position, cancellationToken));
+        return CommandResult<Page<TimelineEntry>>.Ok((await ReadTimelineAsync(orgId, ticketId, after, cancellationToken)).Page);
     }
 
     private static string TimelineHash(Guid ticketId) => Cursor.FilterHash("timeline", ticketId.ToString());
 
-    private async Task<Page<TimelineEntry>> ReadTimelineAsync(Guid orgId, Guid ticketId, Cursor.Position? after, CancellationToken cancellationToken)
+    /// <param name="alsoResolve">A person to include in the returned people (the creator), saving a second lookup.</param>
+    private async Task<(Page<TimelineEntry> Page, Dictionary<Guid, PersonView> People)> ReadTimelineAsync(
+        Guid orgId, Guid ticketId, Cursor.Position? after, CancellationToken cancellationToken, Guid? alsoResolve = null)
     {
         const int size = Limits.TimelinePageSizeDefault;
         var query = db.ActivityEvents.AsNoTracking().Where(e => e.OrgId == orgId && e.TicketId == ticketId);
@@ -61,13 +68,17 @@ public sealed class GetTicketDetail(AppDbContext db)
         var events = await query.OrderBy(e => e.CreatedAt).ThenBy(e => e.Id).Take(size + 1).ToListAsync(cancellationToken);
         var page = events.Take(size).ToList();
 
-        var payloads = page.ToDictionary(e => e.Id, e => JsonDocument.Parse(e.Payload).RootElement.Clone());
+        var payloads = page.ToDictionary(e => e.Id, e => JsonSerializer.Deserialize<JsonElement>(e.Payload));
         var commentIds = payloads.Values.Select(p => GuidProperty(p, "commentId")).OfType<Guid>().ToList();
-        var comments = await db.Comments.AsNoTracking()
-            .Where(c => c.OrgId == orgId && commentIds.Contains(c.Id))
-            .ToDictionaryAsync(c => c.Id, c => new CommentView(c.Id, c.Body, c.AuthorId, c.CreatedAt), cancellationToken);
+        var comments = commentIds.Count == 0
+            ? []
+            : await db.Comments.AsNoTracking()
+                .Where(c => c.OrgId == orgId && commentIds.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => new CommentView(c.Id, c.Body, c.AuthorId, c.CreatedAt), cancellationToken);
         var subjects = payloads.ToDictionary(p => p.Key, p => GuidProperty(p.Value, "assigneeId") ?? GuidProperty(p.Value, "previousAssigneeId"));
-        var people = await PeopleAsync(orgId, [.. page.Select(e => e.ActorId), .. subjects.Values.OfType<Guid>()], cancellationToken);
+        var people = await PeopleAsync(orgId,
+            [.. page.Select(e => e.ActorId), .. subjects.Values.OfType<Guid>(), .. alsoResolve is { } extra ? [extra] : Array.Empty<Guid>()],
+            cancellationToken);
 
         var items = page.Select(e => new TimelineEntry(
             e.Id,
@@ -78,15 +89,16 @@ public sealed class GetTicketDetail(AppDbContext db)
             payloads[e.Id],
             GuidProperty(payloads[e.Id], "commentId") is { } commentId ? comments[commentId] : null)).ToList();
         var next = events.Count > size ? Cursor.Encode(page[^1].CreatedAt, page[^1].Id, TimelineHash(ticketId)) : null;
-        return new Page<TimelineEntry>(items, next);
+        return (new Page<TimelineEntry>(items, next), people);
     }
 
-    private async Task<Dictionary<Guid, PersonView>> PeopleAsync(Guid orgId, IEnumerable<Guid> userIds, CancellationToken cancellationToken)
+    /// <summary>Names and current-membership flags for the given users, in one query.</summary>
+    private Task<Dictionary<Guid, PersonView>> PeopleAsync(Guid orgId, IEnumerable<Guid> userIds, CancellationToken cancellationToken)
     {
         var ids = userIds.Distinct().ToList();
-        var members = await db.Memberships.Where(m => m.OrgId == orgId && ids.Contains(m.UserId)).Select(m => m.UserId).ToListAsync(cancellationToken);
-        return await db.Users.Where(u => ids.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => new PersonView(u.Id, u.DisplayName, !members.Contains(u.Id)), cancellationToken);
+        return db.Users.Where(u => ids.Contains(u.Id))
+            .Select(u => new PersonView(u.Id, u.DisplayName, !db.Memberships.Any(m => m.OrgId == orgId && m.UserId == u.Id)))
+            .ToDictionaryAsync(p => p.UserId, cancellationToken);
     }
 
     private static Guid? GuidProperty(JsonElement payload, string name) =>

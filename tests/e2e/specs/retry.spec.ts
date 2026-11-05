@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { shortSessionURL } from "../playwright.config";
-import { apiTickets, main, resetData, signIn } from "./helpers";
+import { DEMO_PASSWORD, apiTickets, main, resetData, signIn } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
   await resetData(request);
@@ -74,7 +74,7 @@ test.describe("against the short-session instance (20 s idle timeout)", () => {
     const panel = page.getByRole("region", { name: "Your session has ended" });
     await expect(panel).toBeVisible();
     await panel.getByLabel("User name").fill("ben");
-    await panel.getByLabel("Password").fill("Demo-pass-1");
+    await panel.getByLabel("Password").fill(DEMO_PASSWORD);
     await panel.getByRole("button", { name: "Sign in again" }).click();
     await expect(panel).toHaveCount(0);
     await expect(page.getByLabel("Title")).toHaveValue("Written before lunch");

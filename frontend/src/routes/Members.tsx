@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useOutletContext } from "react-router";
 import { api } from "../api/client";
-import { errorCodes, isApiError } from "../api/errors";
+import { errorCodes, hasCode, isApiError } from "../api/errors";
 import { organizationsQuery, queryKeys, useMembers, useSessionUser } from "../api/queries";
 import type { Member, Organization } from "../api/types";
 import { RetryableError } from "../components/RetryableError";
@@ -40,7 +40,7 @@ export function Members() {
     },
     onError: (caught, member) => {
       setConfirming(null);
-      if (isApiError(caught, 409) && caught.code === errorCodes.lastAdministrator) {
+      if (hasCode(caught, errorCodes.lastAdministrator)) {
         setError(`${org.name} must keep at least one administrator, so ${member.displayName} can't be removed.`);
       } else if (isApiError(caught, 403)) {
         setError("Only administrators can remove members.");

@@ -2,7 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate, useParams } from "react-router";
 import { api, refreshAntiforgeryToken } from "../api/client";
-import { apiEvents, organizationsQuery, queryKeys, subscribe, useOrganizations, useSessionUser } from "../api/queries";
+import { apiEvents, subscribe } from "../api/events";
+import { organizationsQuery, queryKeys, useOrganizations, useSessionUser } from "../api/queries";
 import type { Organization } from "../api/types";
 import { Notice } from "../components/Notice";
 import { draftStore } from "../drafts/draftStore";
@@ -86,8 +87,7 @@ function useAccessLossHandling(orgId: string, userId: string | undefined) {
         return;
       }
       const name = before?.find((o) => o.id === orgId)?.name ?? "that organization";
-      // Navigate first, so no mounted observer refetches the removed queries
-      // (docs/solutions/ui-bugs/tanstack-removequeries-before-navigate-refetches.md).
+      // Navigate first: a still-mounted observer would refetch removed queries.
       await navigate("/", { replace: true, state: { notice: `You no longer have access to ${name}.` } });
       queryClient.removeQueries({ queryKey: ["org", orgId] });
       if (userId) {

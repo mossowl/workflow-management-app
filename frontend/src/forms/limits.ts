@@ -18,6 +18,12 @@ export function descriptionErrors(description: string): string[] {
   return description.trim().length > fieldLimits.descriptionMax ? [`Use at most ${fieldLimits.descriptionMax} characters.`] : [];
 }
 
+/** Title and description errors, or null when both are valid. */
+export function ticketFieldErrors(values: { title: string; description: string }): Record<string, string[]> | null {
+  const errors = { title: titleErrors(values.title), description: descriptionErrors(values.description) };
+  return errors.title.length || errors.description.length ? errors : null;
+}
+
 export function commentErrors(body: string): string[] {
   const value = body.trim();
   if (value.length < limits.comment.body.minLength) return ["Enter a comment."];

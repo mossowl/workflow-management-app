@@ -30,13 +30,17 @@ public static class TicketEndpoints
     private static async Task<IResult> ListAsync(
         string? status, string? assignee, string? cursor, string? pageSize, HttpContext http, ListTickets listTickets)
     {
-        if (pageSize is not null && !int.TryParse(pageSize, out _))
+        int? size = null;
+        if (pageSize is not null)
         {
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["pageSize"] = ["Use a whole number."] });
+            if (!int.TryParse(pageSize, out var parsed))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["pageSize"] = ["Use a whole number."] });
+            }
+            size = parsed;
         }
         var scope = http.GetOrgScope();
-        var result = await listTickets.ExecuteAsync(scope.OrgId, scope.UserId, status, assignee, cursor,
-            pageSize is null ? null : int.Parse(pageSize), http.RequestAborted);
+        var result = await listTickets.ExecuteAsync(scope.OrgId, scope.UserId, status, assignee, cursor, size, http.RequestAborted);
         return result.ToHttp(http, Results.Ok);
     }
 

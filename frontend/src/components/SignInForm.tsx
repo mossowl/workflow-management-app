@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, refreshAntiforgeryToken } from "../api/client";
-import { errorCodes, isApiError } from "../api/errors";
+import { errorCodes, hasCode } from "../api/errors";
 import type { SessionUser } from "../api/types";
 
 /** The sign-in fields, shared by the sign-in page and the sign-in-again panel. */
@@ -21,7 +21,7 @@ export function SignInForm({ onSignedIn, submitLabel = "Sign in" }: { onSignedIn
       onSignedIn(user);
     } catch (caught) {
       setError(
-        isApiError(caught) && caught.code === errorCodes.invalidCredentials
+        hasCode(caught, errorCodes.invalidCredentials)
           ? "The user name or password is incorrect."
           : "Sign-in failed. Check your connection and try again.",
       );

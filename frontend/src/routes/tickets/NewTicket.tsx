@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useOutletContext } from "react-router";
 import { api } from "../../api/client";
-import { errorCodes, isApiError } from "../../api/errors";
+import { errorCodes, hasCode, originalResourceId } from "../../api/errors";
 import { queryKeys, useMembers, useSessionUser } from "../../api/queries";
 import type { Organization, Ticket } from "../../api/types";
 import { useAnnounce } from "../../components/StatusRegion";
@@ -22,9 +22,10 @@ export function NewTicket() {
   const members = useMembers(org.id);
   const queryClient = useQueryClient();
   const announce = useAnnounce();
-  const [values, setValues] = useState<TicketFormValues>(() => draftStore.load<TicketFormValues>(scope)?.values ?? empty);
+  const [draft] = useState(() => draftStore.load<TicketFormValues>(scope));
+  const [values, setValues] = useState<TicketFormValues>(draft?.values ?? empty);
   const [created, setCreated] = useState<Ticket | null>(null);
-  const [originalId, setOriginalId] = useState<string | undefined>(() => draftStore.load(scope)?.originalResourceId);
+  const [originalId, setOriginalId] = useState<string | undefined>(draft?.originalResourceId);
 
   function change(next: TicketFormValues) {
     setValues(next);
@@ -45,9 +46,9 @@ export function NewTicket() {
       announce(`Ticket created: ${ticket.title}.`);
       void queryClient.invalidateQueries({ queryKey: queryKeys.ticketLists(org.id) });
     } catch (error) {
-      if (isApiError(error) && error.code === errorCodes.idempotencyMismatch) {
+      if (hasCode(error, errorCodes.idempotencyMismatch)) {
         // The first attempt committed; the edited text becomes a new draft with a new key (KTD15).
-        const original = String(error.body.originalResourceId);
+        const original = originalResourceId(error);
         draftStore.recordMismatch(scope, original);
         setOriginalId(original);
         void queryClient.invalidateQueries({ queryKey: queryKeys.ticketLists(org.id) });

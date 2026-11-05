@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ACME, apiTickets, main, resetData, signIn } from "./helpers";
+import { apiTickets, main, resetData, signIn } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
   await resetData(request);
@@ -75,5 +75,4 @@ test("user text renders as text: a markup comment shows literally and runs nothi
   await expect(main(page).getByRole("heading", { name: "<b>Bold?</b>" })).toBeVisible();
   await expect(main(page).locator(".comment-body img")).toHaveCount(0);
   expect(dialogs).toBe(0);
-  expect(ACME).toBeTruthy();
 });

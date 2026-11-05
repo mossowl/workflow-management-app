@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { apiCreateTicket, main, resetData, signIn, signInAndWait } from "../../e2e/specs/helpers";
+import { ACME, apiCreateTicket, main, resetData, signIn, signInAndWait } from "../../e2e/specs/helpers";
 
 // WCAG 2.1 AA (KTD17). Runs in both Playwright projects, so every state is checked at 375px and 1280px.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -44,11 +44,11 @@ test("ticket list empty and filled, ticket detail, and the create form with erro
   await expect(main(page).locator(".ticket-list li")).toHaveCount(2);
   await expectNoViolations(page, "list filled");
 
-  await page.goto(`/orgs/0199a000-0000-7000-8000-000000000001/tickets/${ticket.id}`);
+  await page.goto(`/orgs/${ACME}/tickets/${ticket.id}`);
   await expect(main(page).getByRole("heading", { name: "Printer jammed" })).toBeVisible();
   await expectNoViolations(page, "detail");
 
-  await page.goto("/orgs/0199a000-0000-7000-8000-000000000001/tickets/new");
+  await page.goto(`/orgs/${ACME}/tickets/new`);
   await page.getByRole("button", { name: "Create ticket" }).click();
   await expect(main(page).getByText("Enter a title.")).toBeVisible();
   await expectNoViolations(page, "create form with errors");
@@ -59,7 +59,7 @@ test("conflict panel", async ({ browser }) => {
   await x.goto("/");
   await signInAndWait(x, "ada");
   const ticket = await apiCreateTicket(x, "Printer jammed");
-  const url = `/orgs/0199a000-0000-7000-8000-000000000001/tickets/${ticket.id}`;
+  const url = `/orgs/${ACME}/tickets/${ticket.id}`;
   const y = await (await browser.newContext()).newPage();
   await y.goto(url);
   await signIn(y, "ben");

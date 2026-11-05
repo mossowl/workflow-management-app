@@ -46,16 +46,13 @@ public sealed class CreateTicket(AppDbContext db, TimeProvider clock)
             }
 
             var now = clock.UtcNowMicros();
-            var reservation = await IdempotencyGate.ReserveAsync(db, orgId, actorId, Operation, idempotencyKey!, hash, now, cancellationToken);
-            switch (reservation)
+            var ticketId = Guid.CreateVersion7(now);
+            var reservation = await IdempotencyGate.ReserveAsync(
+                db, orgId, actorId, Operation, idempotencyKey!, hash, StatusCodes.Status201Created, ticketId, now, cancellationToken);
+            if (await IdempotencyGate.AnswerExistingAsync(reservation, async originalId =>
+                    TicketView.From(await db.Tickets.AsNoTracking().SingleAsync(t => t.OrgId == orgId && t.Id == originalId, cancellationToken))) is { } existing)
             {
-                case IdempotencyGate.Reservation.Replay replay:
-                    var original = await db.Tickets.AsNoTracking().SingleAsync(t => t.OrgId == orgId && t.Id == replay.ResourceId, cancellationToken);
-                    return CommandResult<TicketView>.Ok(TicketView.From(original), replayed: true);
-                case IdempotencyGate.Reservation.Mismatch mismatch:
-                    return CommandResult<TicketView>.Fail(ProblemKind.IdempotencyMismatch, detail: mismatch.OriginalResourceId);
-                case IdempotencyGate.Reservation.InProgress:
-                    return CommandResult<TicketView>.Fail(ProblemKind.RequestInProgress);
+                return existing;
             }
 
             if (input.AssigneeId is { } assignee && !await MembershipLocks.ShareMembershipAsync(db, orgId, assignee, cancellationToken))
@@ -65,7 +62,7 @@ public sealed class CreateTicket(AppDbContext db, TimeProvider clock)
 
             var ticket = new Ticket
             {
-                Id = Guid.CreateVersion7(now),
+                Id = ticketId,
                 OrgId = orgId,
                 Title = title,
                 Description = description,
@@ -83,7 +80,6 @@ public sealed class CreateTicket(AppDbContext db, TimeProvider clock)
                 db.ActivityEvents.Add(TicketEvents.New(ticket, actorId, ActivityKinds.Assigned, new { assigneeId = assigned, previousAssigneeId = (Guid?)null }, now));
             }
             await db.SaveChangesAsync(cancellationToken);
-            await IdempotencyGate.CompleteAsync(db, ((IdempotencyGate.Reservation.Reserved)reservation).RecordId, StatusCodes.Status201Created, ticket.Id, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return CommandResult<TicketView>.Ok(TicketView.From(ticket));
         });
@@ -92,11 +88,14 @@ public sealed class CreateTicket(AppDbContext db, TimeProvider clock)
 
 internal static class TicketEvents
 {
-    public static ActivityEvent New(Ticket ticket, Guid actorId, string kind, object payload, DateTimeOffset now) => new()
+    public static ActivityEvent New(Ticket ticket, Guid actorId, string kind, object payload, DateTimeOffset now) =>
+        New(ticket.OrgId, ticket.Id, actorId, kind, payload, now);
+
+    public static ActivityEvent New(Guid orgId, Guid ticketId, Guid actorId, string kind, object payload, DateTimeOffset now) => new()
     {
         Id = Guid.CreateVersion7(now),
-        OrgId = ticket.OrgId,
-        TicketId = ticket.Id,
+        OrgId = orgId,
+        TicketId = ticketId,
         ActorId = actorId,
         Kind = kind,
         Payload = JsonSerializer.Serialize(payload),
