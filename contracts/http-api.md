@@ -15,7 +15,8 @@ later than M1 is the agreed contract, not yet an implemented endpoint.
   DELETE, sign-in included, sends it back as `X-XSRF-TOKEN`. Refetch after sign-in, after sign-out, and once
   after a 400 `antiforgery`.
 - **Idempotency.** Creates require `Idempotency-Key` (8–128 of `[A-Za-z0-9_-]`), scoped to actor, organization and
-  operation, kept 24 hours. Same key and payload replays the original result with `Idempotent-Replayed: true`;
+  operation, kept 24 hours. Same key and payload replays the original status code with the resource's *current* representation (not a
+  stored copy of the first response) and `Idempotent-Replayed: true`;
   a different payload is 409 `idempotency_mismatch`; an in-flight duplicate may get 409 `request_in_progress`
   with `Retry-After`. After 24 hours the key is treated as new.
 - **Versions.** Tickets carry an integer `version`. PATCH sends `expectedVersion`; a stale one is 409

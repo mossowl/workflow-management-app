@@ -73,6 +73,6 @@ export function useTickets(orgId: string, query: string) {
 export function useTicketDetail(orgId: string, ticketId: string) {
   return useQuery({
     queryKey: queryKeys.ticket(orgId, ticketId),
-    queryFn: () => api<TicketDetail>(`/api/organizations/${orgId}/tickets/${ticketId}`),
+    queryFn: () => api<TicketDetail>(`/api/organizations/${orgId}/tickets/${encodeURIComponent(ticketId)}`),
   });
 }

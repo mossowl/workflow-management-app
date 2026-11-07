@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { draftStore, type DraftScope } from "./draftStore";
 
 const ada: DraftScope = { userId: "ada", orgId: "acme", formId: "new-ticket" };
@@ -60,6 +60,23 @@ describe("draftStore", () => {
     expect(draft?.originalResourceId).toBe("ticket-1");
     expect(draft?.idempotencyKey).toBeUndefined();
     expect(draftStore.keyForSubmit(ada)).not.toBe(used);
+  });
+
+  test("without sessionStorage, drafts and keys still survive retries in memory", () => {
+    const failing = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    try {
+      draftStore.save(ada, values);
+      const key = draftStore.keyForSubmit(ada);
+
+      expect(draftStore.keyForSubmit(ada)).toBe(key);
+      expect(draftStore.load(ada)?.values).toEqual(values);
+      draftStore.completed(ada);
+      expect(draftStore.load(ada)).toBeUndefined();
+    } finally {
+      failing.mockRestore();
+    }
   });
 
   test("revocation clears only that user's drafts in that organization", () => {

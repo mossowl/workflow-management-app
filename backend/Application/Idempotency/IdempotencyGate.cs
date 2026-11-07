@@ -61,7 +61,8 @@ public static class IdempotencyGate
         {
             return new Reservation.InProgress();
         }
-        await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = 0", cancellationToken);
+        // Back to the connection's default bound (PersistenceSetup.DefaultLockTimeout).
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = DEFAULT", cancellationToken);
 
         if (reserved.Count == 1)
         {

@@ -35,7 +35,7 @@ public sealed class AddComment(AppDbContext db, TimeProvider clock)
         return await TransientRetry.RunAsync(db, async () =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            if (!await MembershipLocks.ShareMembershipAsync(db, orgId, actorId, cancellationToken)
+            if (!(await MembershipLocks.ShareMembershipsAsync(db, orgId, [actorId], cancellationToken)).Contains(actorId)
                 || !await db.Tickets.AnyAsync(t => t.OrgId == orgId && t.Id == ticketId, cancellationToken))
             {
                 return CommandResult<CommentView>.Fail(ProblemKind.NotFound);
@@ -53,7 +53,7 @@ public sealed class AddComment(AppDbContext db, TimeProvider clock)
 
             var comment = new Comment { Id = commentId, OrgId = orgId, TicketId = ticketId, AuthorId = actorId, Body = text, CreatedAt = now };
             db.Comments.Add(comment);
-            db.ActivityEvents.Add(TicketEvents.New(orgId, ticketId, actorId, ActivityKinds.Commented, new { commentId }, now));
+            db.ActivityEvents.Add(new TicketEvents(orgId, ticketId, actorId, now).Next(ActivityKinds.Commented, new CommentedPayload(commentId)));
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return CommandResult<CommentView>.Ok(View(comment));

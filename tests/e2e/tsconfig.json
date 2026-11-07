@@ -6,7 +6,9 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    // The accessibility specs live outside this package; resolve their imports from its node_modules.
+    "paths": { "*": ["./node_modules/*", "./node_modules/@types/*"] }
   },
-  "include": ["playwright.config.ts", "specs"]
+  "include": ["playwright.config.ts", "specs", "../accessibility/specs"]
 }

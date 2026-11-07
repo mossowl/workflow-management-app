@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using WorkflowApp.Application.Idempotency;
@@ -40,7 +39,9 @@ public sealed class CreateTicket(AppDbContext db, TimeProvider clock)
         return await TransientRetry.RunAsync(db, async () =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            if (!await MembershipLocks.ShareMembershipAsync(db, orgId, actorId, cancellationToken))
+            Guid[] people = input.AssigneeId is { } requested ? [actorId, requested] : [actorId];
+            var members = await MembershipLocks.ShareMembershipsAsync(db, orgId, people, cancellationToken);
+            if (!members.Contains(actorId))
             {
                 return CommandResult<TicketView>.Fail(ProblemKind.NotFound);
             }
@@ -55,7 +56,7 @@ public sealed class CreateTicket(AppDbContext db, TimeProvider clock)
                 return existing;
             }
 
-            if (input.AssigneeId is { } assignee && !await MembershipLocks.ShareMembershipAsync(db, orgId, assignee, cancellationToken))
+            if (input.AssigneeId is { } assignee && !members.Contains(assignee))
             {
                 return TicketErrors.AssigneeNotMember();
             }
@@ -74,38 +75,15 @@ public sealed class CreateTicket(AppDbContext db, TimeProvider clock)
                 UpdatedAt = now,
             };
             db.Tickets.Add(ticket);
-            db.ActivityEvents.Add(TicketEvents.New(ticket, actorId, ActivityKinds.Created, new { title }, now));
+            var events = new TicketEvents(ticket, actorId, now);
+            db.ActivityEvents.Add(events.Next(ActivityKinds.Created, new CreatedPayload(title)));
             if (ticket.AssigneeId is { } assigned)
             {
-                db.ActivityEvents.Add(TicketEvents.New(ticket, actorId, ActivityKinds.Assigned, new { assigneeId = assigned, previousAssigneeId = (Guid?)null }, now));
+                db.ActivityEvents.Add(events.Next(ActivityKinds.Assigned, new AssignedPayload(assigned, null)));
             }
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return CommandResult<TicketView>.Ok(TicketView.From(ticket));
         });
     }
-}
-
-internal static class TicketEvents
-{
-    public static ActivityEvent New(Ticket ticket, Guid actorId, string kind, object payload, DateTimeOffset now) =>
-        New(ticket.OrgId, ticket.Id, actorId, kind, payload, now);
-
-    public static ActivityEvent New(Guid orgId, Guid ticketId, Guid actorId, string kind, object payload, DateTimeOffset now) => new()
-    {
-        Id = Guid.CreateVersion7(now),
-        OrgId = orgId,
-        TicketId = ticketId,
-        ActorId = actorId,
-        Kind = kind,
-        Payload = JsonSerializer.Serialize(payload),
-        CreatedAt = now,
-    };
-}
-
-internal static class TicketErrors
-{
-    public static CommandResult<TicketView> AssigneeNotMember() => CommandResult<TicketView>.Fail(
-        ProblemKind.AssigneeNotMember,
-        new Dictionary<string, string[]> { ["assigneeId"] = ["Choose a current member of this organization."] });
 }

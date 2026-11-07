@@ -59,43 +59,44 @@ export function TicketForm({
           {message}
         </p>
       )}
-      <div className="field">
-        <label htmlFor="ticket-title">Title</label>
-        <input
-          id="ticket-title"
-          value={values.title}
-          maxLength={fieldLimits.titleMax}
-          onChange={(e) => onChange({ ...values, title: e.target.value })}
-          {...describedBy("ticket-title-error", fieldErrors.title)}
-        />
-        <FieldError id="ticket-title-error" messages={fieldErrors.title} />
-      </div>
-      <div className="field">
-        <label htmlFor="ticket-description">Description</label>
-        <textarea
-          id="ticket-description"
-          rows={5}
-          value={values.description}
-          maxLength={fieldLimits.descriptionMax}
-          onChange={(e) => onChange({ ...values, description: e.target.value })}
-          {...describedBy("ticket-description-error", fieldErrors.description)}
-        />
-        <FieldError id="ticket-description-error" messages={fieldErrors.description} />
-      </div>
-      <div className="field">
-        <label htmlFor="ticket-assignee">Assignee</label>
-        <AssigneeSelect
-          id="ticket-assignee"
-          members={members}
-          value={values.assigneeId}
-          onChange={(assigneeId) => onChange({ ...values, assigneeId })}
-          errors={fieldErrors.assigneeId}
-        />
-        <FieldError id="ticket-assignee-error" messages={fieldErrors.assigneeId} />
-      </div>
-      <button type="submit" disabled={submitting}>
-        {submitting ? "Saving…" : submitLabel}
-      </button>
+      {/* Disabled while saving, so input typed meanwhile is never wiped by the save's success. */}
+      <fieldset className="plain" disabled={submitting}>
+        <div className="field">
+          <label htmlFor="ticket-title">Title</label>
+          <input
+            id="ticket-title"
+            value={values.title}
+            maxLength={fieldLimits.titleMax}
+            onChange={(e) => onChange({ ...values, title: e.target.value })}
+            {...describedBy("ticket-title-error", fieldErrors.title)}
+          />
+          <FieldError id="ticket-title-error" messages={fieldErrors.title} />
+        </div>
+        <div className="field">
+          <label htmlFor="ticket-description">Description</label>
+          <textarea
+            id="ticket-description"
+            rows={5}
+            value={values.description}
+            maxLength={fieldLimits.descriptionMax}
+            onChange={(e) => onChange({ ...values, description: e.target.value })}
+            {...describedBy("ticket-description-error", fieldErrors.description)}
+          />
+          <FieldError id="ticket-description-error" messages={fieldErrors.description} />
+        </div>
+        <div className="field">
+          <label htmlFor="ticket-assignee">Assignee</label>
+          <AssigneeSelect
+            id="ticket-assignee"
+            members={members}
+            value={values.assigneeId}
+            onChange={(assigneeId) => onChange({ ...values, assigneeId })}
+            errors={fieldErrors.assigneeId}
+          />
+          <FieldError id="ticket-assignee-error" messages={fieldErrors.assigneeId} />
+        </div>
+        <button type="submit">{submitting ? "Saving…" : submitLabel}</button>
+      </fieldset>
     </form>
   );
 }

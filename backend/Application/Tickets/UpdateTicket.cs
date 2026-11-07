@@ -61,12 +61,13 @@ public sealed class UpdateTicket(AppDbContext db, TimeProvider clock)
         return await TransientRetry.RunAsync(db, async () =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            if (!await MembershipLocks.ShareMembershipAsync(db, orgId, actorId, cancellationToken))
+            Guid[] people = input.Assignee.AssigneeId is { } requested ? [actorId, requested] : [actorId];
+            var members = await MembershipLocks.ShareMembershipsAsync(db, orgId, people, cancellationToken);
+            if (!members.Contains(actorId))
             {
                 return CommandResult<TicketView>.Fail(ProblemKind.NotFound);
             }
-            var assigneeIsMember = input.Assignee.AssigneeId is not { } assignee
-                || await MembershipLocks.ShareMembershipAsync(db, orgId, assignee, cancellationToken);
+            var assigneeIsMember = input.Assignee.AssigneeId is not { } assignee || members.Contains(assignee);
 
             var ticket = (await db.Tickets
                 .FromSql($"SELECT * FROM tickets WHERE org_id = {orgId} AND id = {ticketId} FOR UPDATE")
@@ -95,31 +96,32 @@ public sealed class UpdateTicket(AppDbContext db, TimeProvider clock)
             }
 
             var now = clock.UtcNowMicros();
+            var events = new TicketEvents(ticket, actorId, now);
             var changed = false;
             if (title is not null && title != ticket.Title)
             {
-                db.ActivityEvents.Add(TicketEvents.New(ticket, actorId, ActivityKinds.TitleChanged, new { from = ticket.Title, to = title }, now));
+                db.ActivityEvents.Add(events.Next(ActivityKinds.TitleChanged, new TitleChangedPayload(ticket.Title, title)));
                 ticket.Title = title;
                 changed = true;
             }
             if (description is not null && description != ticket.Description)
             {
-                db.ActivityEvents.Add(TicketEvents.New(ticket, actorId, ActivityKinds.DescriptionChanged, new { }, now));
+                db.ActivityEvents.Add(events.Next(ActivityKinds.DescriptionChanged, new DescriptionChangedPayload()));
                 ticket.Description = description;
                 changed = true;
             }
             if (input.Assignee.Present && input.Assignee.AssigneeId != ticket.AssigneeId)
             {
                 db.ActivityEvents.Add(input.Assignee.AssigneeId is { } newAssignee
-                    ? TicketEvents.New(ticket, actorId, ActivityKinds.Assigned, new { assigneeId = newAssignee, previousAssigneeId = ticket.AssigneeId }, now)
-                    : TicketEvents.New(ticket, actorId, ActivityKinds.Unassigned, new { previousAssigneeId = ticket.AssigneeId }, now));
+                    ? events.Next(ActivityKinds.Assigned, new AssignedPayload(newAssignee, ticket.AssigneeId))
+                    : events.Next(ActivityKinds.Unassigned, new UnassignedPayload(ticket.AssigneeId)));
                 ticket.AssigneeId = input.Assignee.AssigneeId;
                 changed = true;
             }
             if (status is { } newStatus && newStatus != ticket.Status)
             {
-                db.ActivityEvents.Add(TicketEvents.New(ticket, actorId, ActivityKinds.StatusChanged,
-                    new { from = StoredEnum.Name(ticket.Status), to = StoredEnum.Name(newStatus) }, now));
+                db.ActivityEvents.Add(events.Next(ActivityKinds.StatusChanged,
+                    new StatusChangedPayload(StoredEnum.Name(ticket.Status), StoredEnum.Name(newStatus))));
                 ticket.Status = newStatus;
                 changed = true;
             }

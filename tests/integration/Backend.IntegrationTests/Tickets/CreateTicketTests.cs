@@ -162,6 +162,29 @@ public sealed class CreateTicketTests(TestDatabase database) : IClassFixture<Tes
     }
 
     [Fact]
+    public async Task A_duplicate_still_waiting_after_5_seconds_gets_409_request_in_progress_with_retry_after()
+    {
+        // Another transaction holds the same key's uncommitted reservation for longer than the gate waits.
+        var key = TicketRequests.NewKey();
+        await using var first = await LockHolder.BeginAsync(database);
+        await first.ExecuteAsync($"""
+            INSERT INTO idempotency_records (id, org_id, actor_id, operation, key, request_hash, status_code, resource_id, created_at)
+            VALUES ('{Guid.CreateVersion7()}', '{Acme}', '{Ada}', 'create_ticket', '{key}', '\x00', 201, '{Guid.CreateVersion7()}', now())
+            """);
+
+        var waited = await _ada.CreateTicketAsync(Acme, new { title = "Printer jammed" }, key);
+
+        Assert.Equal(HttpStatusCode.Conflict, waited.StatusCode);
+        Assert.Equal("request_in_progress", (await Problems.ReadAsync(waited)).GetProperty("code").GetString());
+        Assert.Equal("1", waited.Headers.GetValues("Retry-After").Single());
+        await first.RollbackAsync();
+
+        var retry = await _ada.CreateTicketAsync(Acme, new { title = "Printer jammed" }, key);
+        Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
+        Assert.Equal((1L, 1L, 1L), await CountsAsync());
+    }
+
+    [Fact]
     public async Task Keys_are_scoped_to_the_actor()
     {
         var key = TicketRequests.NewKey();

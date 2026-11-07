@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { shortSessionURL } from "../../e2e/playwright.config";
 import { ACME, apiCreateTicket, main, resetData, signIn, signInAndWait, twoEditorsOnOneTicket } from "../../e2e/specs/helpers";
 
 // WCAG 2.1 AA (KTD17). Runs in both Playwright projects, so every state is checked at 375px and 1280px.
@@ -98,4 +99,41 @@ test("revoked-access notice", async ({ browser }) => {
   await ben.getByRole("link", { name: "Members" }).click();
   await expect(main(ben).getByText("You no longer have access to Acme.")).toBeVisible();
   await expectNoViolations(ben, "revoked notice");
+});
+
+test("the duplicate-create (idempotency mismatch) notice", async ({ page }) => {
+  await page.goto("/");
+  await signInAndWait(page, "ada");
+  await page.goto(`/orgs/${ACME}/tickets/new`);
+  let lost = false;
+  await page.route("**/api/organizations/*/tickets", async (route) => {
+    if (route.request().method() === "POST" && !lost) {
+      lost = true;
+      await route.fetch();
+      await route.abort("failed");
+      return;
+    }
+    await route.continue();
+  });
+  await page.getByLabel("Title").fill("Printer jammed");
+  await page.getByRole("button", { name: "Create ticket" }).click();
+  await expect(main(page).getByRole("alert")).toContainText("Your input is kept");
+  await page.getByLabel("Title").fill("Printer jammed in tray 2");
+  await page.getByRole("button", { name: "Create ticket" }).click();
+  await expect(main(page).getByRole("alert")).toContainText("This ticket was already created.");
+  await expectNoViolations(page, "mismatch notice");
+});
+
+test.describe("against the short-session instance (20 s idle timeout)", () => {
+  test.use({ baseURL: shortSessionURL });
+
+  test("the session-expired panel", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto("/");
+    await signInAndWait(page, "ben");
+    await page.waitForTimeout(22_000);
+    await page.getByRole("link", { name: "Members" }).click();
+    await expect(page.getByRole("region", { name: "Your session has ended" })).toBeVisible();
+    await expectNoViolations(page, "session-expired panel");
+  });
 });

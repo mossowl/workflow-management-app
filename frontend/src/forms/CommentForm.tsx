@@ -36,7 +36,7 @@ export function CommentForm({ orgId, ticketId }: { orgId: string; ticketId: stri
     setErrors({});
     setMessage(null);
     try {
-      await api<Comment>(`/api/organizations/${orgId}/tickets/${ticketId}/comments`, {
+      await api<Comment>(`/api/organizations/${orgId}/tickets/${encodeURIComponent(ticketId)}/comments`, {
         method: "POST",
         body: { body },
         headers: { "Idempotency-Key": draftStore.keyForSubmit(scope) },
@@ -67,21 +67,22 @@ export function CommentForm({ orgId, ticketId }: { orgId: string; ticketId: stri
           {message}
         </p>
       )}
-      <div className="field">
-        <label htmlFor={`comment-${ticketId}`}>Add a comment</label>
-        <textarea
-          id={`comment-${ticketId}`}
-          rows={3}
-          value={body}
-          maxLength={fieldLimits.commentMax}
-          onChange={(e) => draft.change({ body: e.target.value })}
-          {...describedBy(`comment-${ticketId}-error`, errors.body)}
-        />
-        <FieldError id={`comment-${ticketId}-error`} messages={errors.body} />
-      </div>
-      <button type="submit" disabled={posting}>
-        {posting ? "Posting…" : "Post comment"}
-      </button>
+      {/* Disabled while posting, so text typed meanwhile is never wiped by the post's success. */}
+      <fieldset className="plain" disabled={posting}>
+        <div className="field">
+          <label htmlFor={`comment-${ticketId}`}>Add a comment</label>
+          <textarea
+            id={`comment-${ticketId}`}
+            rows={3}
+            value={body}
+            maxLength={fieldLimits.commentMax}
+            onChange={(e) => draft.change({ body: e.target.value })}
+            {...describedBy(`comment-${ticketId}-error`, errors.body)}
+          />
+          <FieldError id={`comment-${ticketId}-error`} messages={errors.body} />
+        </div>
+        <button type="submit">{posting ? "Posting…" : "Post comment"}</button>
+      </fieldset>
     </form>
   );
 }

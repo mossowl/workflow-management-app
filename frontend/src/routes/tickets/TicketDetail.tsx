@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useOutletContext, useParams, useSearchParams } from "react-router";
 import { api } from "../../api/client";
 import { conflictTicket, errorCodes, hasCode, isApiError } from "../../api/errors";
@@ -13,7 +13,7 @@ import { FieldError, describedBy } from "../../forms/FieldError";
 import { fieldLimits, ticketFieldErrors } from "../../forms/limits";
 import { describeSubmitError, type FieldErrors } from "../../forms/submitErrors";
 import { AssigneeSelect } from "../../forms/AssigneeSelect";
-import { showTicket, usePatchTicket } from "./useTicketMutations";
+import { showTicket, usePatchInFlight, usePatchTicket } from "./useTicketMutations";
 
 /** One ticket: fields, forward-only status, assignee, edit with version check, timeline, comments (F2, F3). */
 export function TicketDetail() {
@@ -38,15 +38,35 @@ export function TicketDetail() {
         ))}
       {detail.data && (
         // Keyed by ticket, so drafts never carry over from one ticket to another.
-        <TicketView key={detail.data.ticket.id} org={org} ticket={detail.data.ticket} createdBy={detail.data.createdBy.displayName} timeline={detail.data.timeline} />
+        <TicketView
+          key={detail.data.ticket.id}
+          org={org}
+          ticket={detail.data.ticket}
+          createdBy={detail.data.createdBy.displayName}
+          timeline={detail.data.timeline}
+          refreshedAt={detail.dataUpdatedAt}
+        />
       )}
     </section>
   );
 }
 
-function TicketView({ org, ticket, createdBy, timeline }: { org: Organization; ticket: Ticket; createdBy: string; timeline: Page<TimelineEntry> }) {
+function TicketView({
+  org,
+  ticket,
+  createdBy,
+  timeline,
+  refreshedAt,
+}: {
+  org: Organization;
+  ticket: Ticket;
+  createdBy: string;
+  timeline: Page<TimelineEntry>;
+  refreshedAt: number;
+}) {
   const members = useMembers(org.id);
   const patch = usePatchTicket(org.id, ticket.id);
+  const busy = usePatchInFlight(org.id, ticket.id);
   const queryClient = useQueryClient();
   const announce = useAnnounce();
   const next = nextStatus[ticket.status];
@@ -74,7 +94,7 @@ function TicketView({ org, ticket, createdBy, timeline }: { org: Organization; t
       </p>
       <div className="ticket-actions">
         {next ? (
-          <button type="button" disabled={patch.isPending} onClick={() => quickChange({ status: next.status }, `Moved to ${statusLabels[next.status]}.`)}>
+          <button type="button" disabled={busy} onClick={() => quickChange({ status: next.status }, `Moved to ${statusLabels[next.status]}.`)}>
             {next.action}
           </button>
         ) : (
@@ -86,7 +106,7 @@ function TicketView({ org, ticket, createdBy, timeline }: { org: Organization; t
             id="detail-assignee"
             members={members.data ?? []}
             value={ticket.assigneeId ?? ""}
-            disabled={patch.isPending || !members.data}
+            disabled={busy || !members.data}
             onChange={(assigneeId) => {
               const name = members.data?.find((m) => m.userId === assigneeId)?.displayName;
               void quickChange({ assigneeId: assigneeId || null }, name ? `Assigned to ${name}.` : "Unassigned.");
@@ -95,7 +115,7 @@ function TicketView({ org, ticket, createdBy, timeline }: { org: Organization; t
         </div>
       </div>
       <EditTicket org={org} ticket={ticket} />
-      <Timeline org={org} ticketId={ticket.id} firstPage={timeline} />
+      <Timeline org={org} ticketId={ticket.id} firstPage={timeline} refreshedAt={refreshedAt} />
       <CommentForm orgId={org.id} ticketId={ticket.id} />
     </article>
   );
@@ -104,6 +124,7 @@ function TicketView({ org, ticket, createdBy, timeline }: { org: Organization; t
 /** Title and description, saved explicitly with the version check. A save that changes nothing says so (R33). */
 function EditTicket({ org, ticket }: { org: Organization; ticket: Ticket }) {
   const patch = usePatchTicket(org.id, ticket.id);
+  const busy = usePatchInFlight(org.id, ticket.id);
   const announce = useAnnounce();
   const fromTicket = (t: Ticket): EditableFields => ({ title: t.title, description: t.description });
   // `base` is the version the user started editing; it moves only on reload, reapply, or a successful save.
@@ -178,56 +199,110 @@ function EditTicket({ org, ticket }: { org: Organization; ticket: Ticket }) {
           {message}
         </p>
       )}
-      <div className="field">
-        <label htmlFor="edit-title">Title</label>
-        <input
-          id="edit-title"
-          value={values.title}
-          maxLength={fieldLimits.titleMax}
-          onChange={(e) => setValues({ ...values, title: e.target.value })}
-          {...describedBy("edit-title-error", errors.title)}
-        />
-        <FieldError id="edit-title-error" messages={errors.title} />
-      </div>
-      <div className="field">
-        <label htmlFor="edit-description">Description</label>
-        <textarea
-          id="edit-description"
-          rows={4}
-          value={values.description}
-          maxLength={fieldLimits.descriptionMax}
-          onChange={(e) => setValues({ ...values, description: e.target.value })}
-          {...describedBy("edit-description-error", errors.description)}
-        />
-        <FieldError id="edit-description-error" messages={errors.description} />
-      </div>
-      <button type="submit" disabled={patch.isPending || conflict !== null}>
-        {patch.isPending ? "Saving…" : "Save changes"}
-      </button>
+      {/* Disabled while any change to this ticket is saving, so typing is never overwritten by its result. */}
+      <fieldset className="plain" disabled={busy}>
+        <div className="field">
+          <label htmlFor="edit-title">Title</label>
+          <input
+            id="edit-title"
+            value={values.title}
+            maxLength={fieldLimits.titleMax}
+            onChange={(e) => setValues({ ...values, title: e.target.value })}
+            {...describedBy("edit-title-error", errors.title)}
+          />
+          <FieldError id="edit-title-error" messages={errors.title} />
+        </div>
+        <div className="field">
+          <label htmlFor="edit-description">Description</label>
+          <textarea
+            id="edit-description"
+            rows={4}
+            value={values.description}
+            maxLength={fieldLimits.descriptionMax}
+            onChange={(e) => setValues({ ...values, description: e.target.value })}
+            {...describedBy("edit-description-error", errors.description)}
+          />
+          <FieldError id="edit-description-error" messages={errors.description} />
+        </div>
+        <button type="submit" disabled={conflict !== null}>
+          {patch.isPending ? "Saving…" : "Save changes"}
+        </button>
+      </fieldset>
     </form>
   );
 }
 
-/** Activity and comments as one chronological list (R13), with later pages on demand. */
-function Timeline({ org, ticketId, firstPage }: { org: Organization; ticketId: string; firstPage: Page<TimelineEntry> }) {
-  // Pages loaded after the first; `null` until "Show more" is used. The first page refreshes on its own.
-  const [later, setLater] = useState<Page<TimelineEntry> | null>(null);
+interface LoadedPage {
+  /** The cursor this page was requested with, so it can be read again. */
+  cursor: string;
+  page: Page<TimelineEntry>;
+}
+
+/**
+ * Activity and comments as one chronological list (R13), with later pages on demand. The list is ascending, so new
+ * entries land after the last loaded page: whenever the ticket refreshes, the last loaded page is read again.
+ */
+function Timeline({
+  org,
+  ticketId,
+  firstPage,
+  refreshedAt,
+}: {
+  org: Organization;
+  ticketId: string;
+  firstPage: Page<TimelineEntry>;
+  refreshedAt: number;
+}) {
+  const [later, setLater] = useState<LoadedPage[]>([]);
+  const laterRef = useRef(later);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const me = useSessionUser().data;
-  const nextCursor = later ? later.nextCursor : firstPage.nextCursor;
+  const last = later.at(-1);
+  const nextCursor = last ? last.page.nextCursor : firstPage.nextCursor;
   const entries = useMemo(() => {
-    const seen = new Set(firstPage.items.map((e) => e.id));
-    return [...firstPage.items, ...(later?.items ?? []).filter((e) => !seen.has(e.id))];
-  }, [firstPage.items, later]);
+    const seen = new Set<string>();
+    return [firstPage, ...later.map((loaded) => loaded.page)]
+      .flatMap((page) => page.items)
+      .filter((entry) => !seen.has(entry.id) && seen.add(entry.id));
+  }, [firstPage, later]);
+
+  useEffect(() => {
+    laterRef.current = later;
+  }, [later]);
+
+  const timelineUrl = useCallback(
+    (cursor: string) => `/api/organizations/${org.id}/tickets/${encodeURIComponent(ticketId)}/timeline?cursor=${encodeURIComponent(cursor)}`,
+    [org.id, ticketId],
+  );
+
+  useEffect(() => {
+    const tail = laterRef.current.at(-1);
+    if (!tail) return;
+    let active = true;
+    api<Page<TimelineEntry>>(timelineUrl(tail.cursor)).then(
+      (page) => {
+        if (!active) return;
+        setLater((previous) =>
+          previous.at(-1)?.cursor === tail.cursor ? [...previous.slice(0, -1), { cursor: tail.cursor, page }] : previous,
+        );
+      },
+      () => {
+        // Leave the loaded pages as they are; the next refresh tries again.
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [refreshedAt, timelineUrl]);
 
   async function loadMore() {
     if (!nextCursor) return;
     setLoading(true);
     setError(null);
     try {
-      const page = await api<Page<TimelineEntry>>(`/api/organizations/${org.id}/tickets/${ticketId}/timeline?cursor=${encodeURIComponent(nextCursor)}`);
-      setLater((previous) => ({ items: [...(previous?.items ?? []), ...page.items], nextCursor: page.nextCursor }));
+      const page = await api<Page<TimelineEntry>>(timelineUrl(nextCursor));
+      setLater((previous) => [...previous, { cursor: nextCursor, page }]);
     } catch (caught) {
       setError(caught);
     } finally {

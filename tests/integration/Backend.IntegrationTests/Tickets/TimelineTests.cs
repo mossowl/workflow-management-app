@@ -74,6 +74,25 @@ public sealed class TimelineTests(TestDatabase database) : IClassFixture<TestDat
     }
 
     [Fact]
+    public async Task Events_written_in_one_request_keep_their_order()
+    {
+        // created then assigned share a transaction; their created_at differ by a microsecond, so the order holds
+        // every time instead of falling to random UUIDv7 bits.
+        for (var i = 0; i < 10; i++)
+        {
+            var ticket = (await _ada.CreateTicketAsync(Acme, $"Assigned at birth {i}", assigneeId: Ben)).Id();
+            var kinds = (await (await _ada.GetAsync($"/api/organizations/{Acme}/tickets/{ticket}")).JsonAsync())
+                .GetProperty("timeline").GetProperty("items").EnumerateArray().Select(e => e.GetProperty("kind").GetString());
+            Assert.Equal(["created", "assigned"], kinds);
+        }
+        var multi = await _ada.PatchTicketAsync(Acme, _ticket, new { expectedVersion = 1, title = "Renamed", assigneeId = Cy, status = "in_progress" });
+        Assert.Equal(HttpStatusCode.OK, multi.StatusCode);
+        var detail = await DetailAsync();
+        Assert.Equal(["created", "title_changed", "assigned", "status_changed"],
+            detail.GetProperty("timeline").GetProperty("items").EnumerateArray().Select(e => e.GetProperty("kind").GetString()));
+    }
+
+    [Fact]
     public async Task The_timeline_endpoint_without_a_cursor_returns_the_first_page()
     {
         await _ada.AddCommentAsync(Acme, _ticket, "First comment", TicketRequests.NewKey());

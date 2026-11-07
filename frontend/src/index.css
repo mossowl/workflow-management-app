@@ -215,3 +215,10 @@ button.secondary {
     display: block;
   }
 }
+
+fieldset.plain {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}

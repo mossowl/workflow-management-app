@@ -13,6 +13,8 @@ public sealed class TransientRetryTests : IDisposable
     [Theory]
     [InlineData("40P01")] // deadlock_detected
     [InlineData("40001")] // serialization_failure
+    [InlineData("55P03")] // lock_not_available (lock_timeout)
+    [InlineData("57014")] // query_canceled (statement_timeout)
     public async Task A_transient_failure_is_retried_once_and_the_retry_result_returned(string sqlState)
     {
         var calls = 0;

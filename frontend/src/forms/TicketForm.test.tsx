@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/errors";
 import { TicketForm, type TicketFormValues } from "./TicketForm";
 
@@ -52,6 +52,18 @@ test("the input survives a 503 and the error is retryable", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("Your input is kept");
   expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Printer jammed");
   expect((screen.getByLabelText("Description") as HTMLTextAreaElement).value).toBe("Tray 2");
+});
+
+test("fields are disabled while saving, so nothing typed meanwhile is lost when the form resets", async () => {
+  let finish: () => void = () => {};
+  render(<Harness submit={() => new Promise<void>((resolve) => (finish = resolve))} />);
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Printer jammed" } });
+
+  fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
+
+  expect((screen.getByLabelText("Title") as HTMLInputElement).closest("fieldset")?.disabled).toBe(true);
+  finish();
+  await vi.waitFor(() => expect((screen.getByLabelText("Title") as HTMLInputElement).closest("fieldset")?.disabled).toBe(false));
 });
 
 test("the assignee picker offers Unassigned and every current member", () => {

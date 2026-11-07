@@ -27,29 +27,58 @@ function storageKey({ userId, orgId, formId }: DraftScope) {
   return `${PREFIX}${userId}:${orgId}:${formId}`;
 }
 
+/**
+ * sessionStorage, or an in-memory map where it is unavailable (blocked storage, quota). The fallback still keeps the
+ * idempotency key across retries and re-sign-in within the page, just not across a reload.
+ */
+const memory = new Map<string, string>();
+const storage = {
+  get(key: string): string | null {
+    if (memory.has(key)) {
+      return memory.get(key)!;
+    }
+    try {
+      return sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      sessionStorage.setItem(key, value);
+      memory.delete(key);
+    } catch {
+      memory.set(key, value);
+    }
+  },
+  remove(key: string) {
+    memory.delete(key);
+    try {
+      sessionStorage.removeItem(key);
+    } catch {
+      // Only the in-memory copy existed.
+    }
+  },
+  keys(): string[] {
+    try {
+      return [...Object.keys(sessionStorage), ...memory.keys()];
+    } catch {
+      return [...memory.keys()];
+    }
+  },
+};
+
 function read<T>(scope: DraftScope): Draft<T> | undefined {
-  try {
-    const raw = sessionStorage.getItem(storageKey(scope));
-    return raw ? (JSON.parse(raw) as Draft<T>) : undefined;
-  } catch {
-    return undefined;
-  }
+  const raw = storage.get(storageKey(scope));
+  return raw ? (JSON.parse(raw) as Draft<T>) : undefined;
 }
 
 function write<T>(scope: DraftScope, draft: Draft<T>) {
-  try {
-    sessionStorage.setItem(storageKey(scope), JSON.stringify(draft));
-  } catch {
-    // Storage unavailable (private mode, quota): the draft lives only in component state.
-  }
+  storage.set(storageKey(scope), JSON.stringify(draft));
 }
 
 function remove(key: string) {
-  try {
-    sessionStorage.removeItem(key);
-  } catch {
-    // See write().
-  }
+  storage.remove(key);
 }
 
 /** Form drafts and their idempotency keys in sessionStorage, so a retry after any failure reuses the key. */
@@ -93,12 +122,9 @@ export const draftStore = {
   /** On revocation: drop every draft this user had in that organization (R10). */
   clearOrg(userId: string, orgId: string) {
     const prefix = `${PREFIX}${userId}:${orgId}:`;
-    try {
-      Object.keys(sessionStorage)
-        .filter((key) => key.startsWith(prefix))
-        .forEach(remove);
-    } catch {
-      // See write().
-    }
+    storage
+      .keys()
+      .filter((key) => key.startsWith(prefix))
+      .forEach(remove);
   },
 };

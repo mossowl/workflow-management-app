@@ -51,6 +51,26 @@ public sealed class CursorTests
     }
 
     [Fact]
+    public void Sub_microsecond_ticks_are_truncated_not_rounded()
+    {
+        var hash = Cursor.FilterHash(null, null);
+        var withTicks = At.AddTicks(9); // 0.9 µs past a whole microsecond
+
+        Assert.True(Cursor.TryDecode(Cursor.Encode(withTicks, Id, hash), hash, out var position));
+        Assert.Equal(At, position.CreatedAt);
+    }
+
+    [Fact]
+    public void A_list_cursor_is_rejected_by_the_timeline_and_vice_versa()
+    {
+        var listHash = Cursor.FilterHash("open", null);
+        var timelineHash = Cursor.FilterHash("timeline", Id.ToString());
+
+        Assert.False(Cursor.TryDecode(Cursor.Encode(At, Id, listHash), timelineHash, out _));
+        Assert.False(Cursor.TryDecode(Cursor.Encode(At, Id, timelineHash), listHash, out _));
+    }
+
+    [Fact]
     public void Filter_hashes_differ_by_filter_and_position_of_values()
     {
         Assert.NotEqual(Cursor.FilterHash("open", null), Cursor.FilterHash(null, "open"));

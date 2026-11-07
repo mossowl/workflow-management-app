@@ -20,6 +20,11 @@ Anti-forgery (`antiforgery`, 400) is a transport check, not request validation: 
 the organization-membership check (so 401 and 404 still win) but before the endpoint, so a non-administrator who
 sends no token gets 400 rather than 403. It reveals nothing, because the caller is already a member.
 
+Ticket-level 404s come after body validation. The organization check (404) runs first; then a malformed body
+(400) is reported before the ticket is looked up, so a PATCH with invalid fields to a ticket ID that does not exist in
+the caller's organization gets 400, not 404. This discloses nothing: the caller is a member of that organization, and
+any ticket in it would be visible to them anyway.
+
 ## Codes
 
 | Code | Status | Meaning | Introduced |
