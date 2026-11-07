@@ -7,6 +7,7 @@ import { queryKeys, useMembers, useSessionUser } from "../../api/queries";
 import type { Organization, Ticket } from "../../api/types";
 import { useAnnounce } from "../../components/StatusRegion";
 import { draftStore } from "../../drafts/draftStore";
+import { useDraft } from "../../drafts/useDraft";
 import { TicketForm, type TicketFormValues } from "../../forms/TicketForm";
 
 const empty: TicketFormValues = { title: "", description: "", assigneeId: "" };
@@ -22,17 +23,12 @@ export function NewTicket() {
   const members = useMembers(org.id);
   const queryClient = useQueryClient();
   const announce = useAnnounce();
-  const [draft] = useState(() => draftStore.load<TicketFormValues>(scope));
-  const [values, setValues] = useState<TicketFormValues>(draft?.values ?? empty);
+  const draft = useDraft(scope, empty);
   const [created, setCreated] = useState<Ticket | null>(null);
-  const [originalId, setOriginalId] = useState<string | undefined>(draft?.originalResourceId);
-
-  function change(next: TicketFormValues) {
-    setValues(next);
-    draftStore.save(scope, next);
-  }
+  const [originalId, setOriginalId] = useState<string | undefined>(draft.initial?.originalResourceId);
 
   async function submit(form: TicketFormValues) {
+    draft.flush();
     try {
       const ticket = await api<Ticket>(`/api/organizations/${org.id}/tickets`, {
         method: "POST",
@@ -40,7 +36,7 @@ export function NewTicket() {
         headers: { "Idempotency-Key": draftStore.keyForSubmit(scope) },
       });
       draftStore.completed(scope);
-      setValues(empty);
+      draft.reset(empty);
       setOriginalId(undefined);
       setCreated(ticket);
       announce(`Ticket created: ${ticket.title}.`);
@@ -75,13 +71,13 @@ export function NewTicket() {
           <p>Your edited text is kept below as a new draft; submitting it creates another ticket.</p>
         </div>
       )}
-      <TicketForm values={values} onChange={change} onSubmit={submit} members={members.data ?? []} submitLabel="Create ticket" />
+      <TicketForm values={draft.values} onChange={draft.change} onSubmit={submit} members={members.data ?? []} submitLabel="Create ticket" />
       <button
         type="button"
         className="secondary"
         onClick={() => {
           draftStore.discard(scope);
-          setValues(empty);
+          draft.reset(empty);
           setOriginalId(undefined);
         }}
       >

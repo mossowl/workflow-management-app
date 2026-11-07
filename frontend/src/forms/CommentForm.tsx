@@ -6,6 +6,7 @@ import { queryKeys, useSessionUser } from "../api/queries";
 import type { Comment } from "../api/types";
 import { useAnnounce } from "../components/StatusRegion";
 import { draftStore } from "../drafts/draftStore";
+import { useDraft } from "../drafts/useDraft";
 import { FieldError, describedBy } from "./FieldError";
 import { commentErrors, fieldLimits } from "./limits";
 import { describeSubmitError, type FieldErrors } from "./submitErrors";
@@ -16,15 +17,11 @@ export function CommentForm({ orgId, ticketId }: { orgId: string; ticketId: stri
   const scope = { userId, orgId, formId: `comment:${ticketId}` };
   const queryClient = useQueryClient();
   const announce = useAnnounce();
-  const [body, setBody] = useState(() => draftStore.load<{ body: string }>(scope)?.values?.body ?? "");
+  const draft = useDraft(scope, { body: "" });
+  const body = draft.values.body;
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
-
-  function change(value: string) {
-    setBody(value);
-    draftStore.save(scope, { body: value });
-  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -34,6 +31,7 @@ export function CommentForm({ orgId, ticketId }: { orgId: string; ticketId: stri
       setMessage(null);
       return;
     }
+    draft.flush();
     setPosting(true);
     setErrors({});
     setMessage(null);
@@ -44,7 +42,7 @@ export function CommentForm({ orgId, ticketId }: { orgId: string; ticketId: stri
         headers: { "Idempotency-Key": draftStore.keyForSubmit(scope) },
       });
       draftStore.completed(scope);
-      setBody("");
+      draft.reset({ body: "" });
       announce("Comment added.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.ticket(orgId, ticketId) });
     } catch (error) {
@@ -76,7 +74,7 @@ export function CommentForm({ orgId, ticketId }: { orgId: string; ticketId: stri
           rows={3}
           value={body}
           maxLength={fieldLimits.commentMax}
-          onChange={(e) => change(e.target.value)}
+          onChange={(e) => draft.change({ body: e.target.value })}
           {...describedBy(`comment-${ticketId}-error`, errors.body)}
         />
         <FieldError id={`comment-${ticketId}-error`} messages={errors.body} />

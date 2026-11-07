@@ -74,6 +74,19 @@ public sealed class TimelineTests(TestDatabase database) : IClassFixture<TestDat
     }
 
     [Fact]
+    public async Task The_timeline_endpoint_without_a_cursor_returns_the_first_page()
+    {
+        await _ada.AddCommentAsync(Acme, _ticket, "First comment", TicketRequests.NewKey());
+
+        var response = await _ada.GetAsync($"/api/organizations/{Acme}/tickets/{_ticket}/timeline");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = await response.JsonAsync();
+        Assert.Equal(["created", "commented"], page.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("kind").GetString()));
+        Assert.Equal(JsonValueKind.Null, page.GetProperty("nextCursor").ValueKind);
+    }
+
+    [Fact]
     public async Task A_comment_by_a_member_later_removed_is_labeled_former_member()
     {
         var ben = await ApiSession.SignedInAsync(_factory, "ben");

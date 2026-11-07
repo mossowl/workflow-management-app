@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ACME, apiCreateTicket, main, resetData, signIn, signInAndWait } from "../../e2e/specs/helpers";
+import { ACME, apiCreateTicket, main, resetData, signIn, signInAndWait, twoEditorsOnOneTicket } from "../../e2e/specs/helpers";
 
 // WCAG 2.1 AA (KTD17). Runs in both Playwright projects, so every state is checked at 375px and 1280px.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -55,15 +55,7 @@ test("ticket list empty and filled, ticket detail, and the create form with erro
 });
 
 test("conflict panel", async ({ browser }) => {
-  const x = await (await browser.newContext()).newPage();
-  await x.goto("/");
-  await signInAndWait(x, "ada");
-  const ticket = await apiCreateTicket(x, "Printer jammed");
-  const url = `/orgs/${ACME}/tickets/${ticket.id}`;
-  const y = await (await browser.newContext()).newPage();
-  await y.goto(url);
-  await signIn(y, "ben");
-  await x.goto(url);
+  const { x, y } = await twoEditorsOnOneTicket(browser, "ada", "ben");
   await main(x).getByLabel("Title").fill("Changed by Ada");
   await main(x).getByRole("button", { name: "Save changes" }).click();
   await expect(main(x).locator(".ticket-meta")).toContainText("version 2");

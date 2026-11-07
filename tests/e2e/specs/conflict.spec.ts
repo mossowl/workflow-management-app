@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ACME, apiCreateTicket, main, resetData, signIn, signInAndWait } from "./helpers";
+import { ACME, apiCreateTicket, main, resetData, signInAndWait, twoEditorsOnOneTicket } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
   await resetData(request);
@@ -7,16 +7,7 @@ test.beforeEach(async ({ request }) => {
 
 test("two editors from the same version: the second sees the conflict with the draft intact, reapplies, and saves", async ({ browser }) => {
   // Covers AE4.
-  const x = await (await browser.newContext()).newPage();
-  await x.goto("/");
-  await signInAndWait(x, "ada");
-  const ticket = await apiCreateTicket(x, "Printer jammed");
-  const url = `/orgs/${ACME}/tickets/${ticket.id}`;
-  await x.goto(url);
-
-  const y = await (await browser.newContext()).newPage();
-  await y.goto(url);
-  await signIn(y, "ben");
+  const { x, y } = await twoEditorsOnOneTicket(browser, "ada", "ben");
   await expect(main(y).getByLabel("Description")).toHaveValue("");
 
   await main(x).getByLabel("Title").fill("Printer jammed in tray 2");

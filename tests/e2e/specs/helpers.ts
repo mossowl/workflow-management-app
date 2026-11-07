@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { baseURL } from "../playwright.config";
 
 export const DEMO_PASSWORD = "Demo-pass-1";
@@ -46,7 +46,22 @@ export async function apiTickets(page: Page, orgId = ACME): Promise<{ id: string
   return (await response.json()).items;
 }
 
-/** The main landmark: user-visible content, excluding the polite live region (docs/solutions, live-region flake). */
+/** The main landmark: user-visible content, without the hidden live region that repeats announcements. */
 export const main = (page: Page) => page.getByRole("main");
+
+/** Two people signed in to separate contexts, both on the same new Acme ticket (conflict scenarios). */
+export async function twoEditorsOnOneTicket(browser: Browser, first: string, second: string, title = "Printer jammed") {
+  const x = await (await browser.newContext()).newPage();
+  await x.goto("/");
+  await signInAndWait(x, first);
+  const ticket = await apiCreateTicket(x, title);
+  const url = `/orgs/${ACME}/tickets/${ticket.id}`;
+  await x.goto(url);
+  const y = await (await browser.newContext()).newPage();
+  await y.goto(url);
+  await signIn(y, second);
+  await expect(main(y).getByRole("heading", { name: title })).toBeVisible();
+  return { x, y, ticket };
+}
 
 export const ticketLink = (page: Page, title: string) => main(page).getByRole("link", { name: title, exact: true });

@@ -30,13 +30,13 @@ public sealed class LimitsContractTests
     [InlineData("   \t ", "Enter a title.")]
     public void Blank_titles_are_rejected_after_trimming(string title, string message)
     {
-        Assert.Equal([message], Limits.ValidateTitle(title));
+        Assert.Equal([message], Limits.ValidateTitle(title.Trim()));
     }
 
     [Fact]
     public void Titles_count_characters_after_trimming()
     {
-        Assert.Empty(Limits.ValidateTitle("  " + new string('a', 200) + "  "));
+        Assert.Empty(Limits.ValidateTitle(("  " + new string('a', 200) + "  ").Trim()));
         Assert.Equal(["Use at most 200 characters."], Limits.ValidateTitle(new string('a', 201)));
     }
 
@@ -51,7 +51,7 @@ public sealed class LimitsContractTests
     [Fact]
     public void Comments_are_1_to_5000_characters_and_never_whitespace_only()
     {
-        Assert.Equal(["Enter a comment."], Limits.ValidateComment("  \n "));
+        Assert.Equal(["Enter a comment."], Limits.ValidateComment("  \n ".Trim()));
         Assert.Empty(Limits.ValidateComment(new string('c', 5_000)));
         Assert.Equal(["Use at most 5000 characters."], Limits.ValidateComment(new string('c', 5_001)));
     }

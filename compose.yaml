@@ -139,7 +139,8 @@ services:
     environment:
       HOME: /tmp
       npm_config_cache: /cache/npm
-      # The accessibility specs live outside tests/e2e and resolve its packages through this path.
+      # The accessibility specs live outside tests/e2e and resolve its packages through this path. For the same
+      # reason tests/e2e/package.json has no "type": "module": every spec, inside or outside, loads as CommonJS.
       NODE_PATH: /workspace/tests/e2e/node_modules
       BASE_URL: http://wma-web:8080
       SHORT_SESSION_URL: http://wma-short:8080
