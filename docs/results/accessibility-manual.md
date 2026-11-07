@@ -7,13 +7,14 @@ KTD17 asks for axe on every journey state, a scripted keyboard-only journey, and
 - `tests/accessibility/specs/axe.spec.ts` runs axe with the WCAG 2.1 AA tags (`wcag2a`, `wcag2aa`, `wcag21a`,
   `wcag21aa`) at 375×812 and 1280×800. It covers: sign-in, with and without an error; the organization picker; the
   ticket list, empty and filled; ticket detail; the create form with field errors; the conflict panel; the members
-  screen, its removal confirmation, and the last-administrator error; and the revoked-access notice. Each state must
-  have zero violations.
+  screen, its removal confirmation, and the last-administrator error; the revoked-access notice; the duplicate-create
+  (idempotency mismatch) notice; and the session-expired panel. Each state must have zero violations.
 - `tests/accessibility/specs/keyboard.spec.ts` completes the journey at both widths using only Tab, typing, arrow
   keys and Enter: sign in, open New ticket, title, choose an assignee, create, open the ticket, start progress,
   comment, and resolve. At every stop it asserts that the focused control shows a visible focus outline.
 
-Results are recorded in `docs/evidence/m3.md`.
+Results are recorded in `docs/evidence/m3.md`. At commit `485a804` all 8 axe tests and the keyboard journey passed in
+both projects, in two consecutive full runs.
 
 ## Manual check (pending)
 
@@ -32,4 +33,4 @@ Orca with Chromium). The automated runs cannot judge whether announcements are s
    announced.
 8. At 375px nothing scrolls horizontally, and an open ticket replaces the list until "Back to tickets".
 
-Status: **pending**. It needs a human tester and was not executed by the implementation agent.
+Status: **pending (human)**. It needs a human tester and was not executed by the implementation agent.
