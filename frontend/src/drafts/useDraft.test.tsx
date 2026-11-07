@@ -41,6 +41,16 @@ test("flush writes pending values immediately, and unmounting flushes too", () =
   expect(draftStore.load(scope)?.values).toEqual({ title: "Typed then left" });
 });
 
+test("after the organization's drafts are cleared, unmounting does not write the draft back", () => {
+  const { result, unmount } = renderHook(() => useDraft(scope, { title: "" }));
+
+  act(() => result.current.change({ title: "Typed just before access was lost" }));
+  draftStore.clearOrg("ada", "acme");
+  unmount();
+
+  expect(draftStore.load(scope)).toBeUndefined();
+});
+
 test("reset drops a pending write, so a discarded draft is not written back", () => {
   const { result } = renderHook(() => useDraft(scope, { title: "" }));
 

@@ -13,17 +13,20 @@ export function useDraft<T>(scope: DraftScope, empty: T) {
     scopeRef.current = scope;
   });
   const [initial] = useState(() => draftStore.load<T>(scope));
+  // The organization's drafts may be cleared (access lost) while this form is still mounted; a pending write from
+  // before that must not bring the draft back when the form unmounts.
+  const [generation] = useState(() => draftStore.generation(scope));
   const [values, setValues] = useState<T>(initial?.values ?? empty);
   const pending = useRef<{ values: T } | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
-    if (pending.current) {
+    if (pending.current && draftStore.generation(scopeRef.current) === generation) {
       draftStore.save(scopeRef.current, pending.current.values);
-      pending.current = null;
     }
-  }, []);
+    pending.current = null;
+  }, [generation]);
 
   useEffect(() => flush, [flush]);
 

@@ -15,6 +15,9 @@ export interface Draft<T> {
 
 const PREFIX = "draft:";
 
+/** Bumped by clearOrg, so a form that was already open cannot write a draft back afterwards. */
+const generations = new Map<string, number>();
+
 /**
  * 128 random bits as 32 hex characters. crypto.randomUUID() exists only in secure contexts, and the app may be served
  * over plain HTTP on a private network; getRandomValues works everywhere.
@@ -119,8 +122,14 @@ export const draftStore = {
     write(scope, { values: draft?.values, originalResourceId });
   },
 
+  /** Changes whenever clearOrg runs for this user and organization. */
+  generation(scope: DraftScope): number {
+    return generations.get(`${scope.userId}:${scope.orgId}`) ?? 0;
+  },
+
   /** On revocation: drop every draft this user had in that organization (R10). */
   clearOrg(userId: string, orgId: string) {
+    generations.set(`${userId}:${orgId}`, (generations.get(`${userId}:${orgId}`) ?? 0) + 1);
     const prefix = `${PREFIX}${userId}:${orgId}:`;
     storage
       .keys()
