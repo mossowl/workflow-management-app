@@ -79,6 +79,13 @@ describe("draftStore", () => {
     }
   });
 
+  test("a corrupt stored draft reads as no draft instead of throwing", () => {
+    sessionStorage.setItem("draft:ada:acme:new-ticket", "{not json");
+
+    expect(draftStore.load(ada)).toBeUndefined();
+    expect(draftStore.keyForSubmit(ada)).toMatch(/^[0-9a-f]{32}$/);
+  });
+
   test("revocation clears only that user's drafts in that organization", () => {
     draftStore.save(ada, values);
     draftStore.save({ ...ada, formId: "comment:t1" }, { body: "hi" });

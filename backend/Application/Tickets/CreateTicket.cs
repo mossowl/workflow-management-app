@@ -84,6 +84,6 @@ public sealed class CreateTicket(AppDbContext db, TimeProvider clock)
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return CommandResult<TicketView>.Ok(TicketView.From(ticket));
-        });
+        }, cancellationToken);
     }
 }

@@ -73,7 +73,12 @@ const storage = {
 
 function read<T>(scope: DraftScope): Draft<T> | undefined {
   const raw = storage.get(storageKey(scope));
-  return raw ? (JSON.parse(raw) as Draft<T>) : undefined;
+  try {
+    return raw ? (JSON.parse(raw) as Draft<T>) : undefined;
+  } catch {
+    // A corrupt value (edited by hand, truncated) is treated as no draft rather than breaking the form's render.
+    return undefined;
+  }
 }
 
 function write<T>(scope: DraftScope, draft: Draft<T>) {

@@ -70,5 +70,5 @@ public sealed class RemoveMember(AppDbContext db, TimeProvider clock)
 
             await transaction.CommitAsync(cancellationToken);
             return RemoveMemberOutcome.Removed;
-        });
+        }, cancellationToken);
 }

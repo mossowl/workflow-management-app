@@ -17,29 +17,33 @@ public static class TransientRetry
 
     /// <summary>
     /// Runs <paramref name="work"/>, which owns its transaction, and retries it once on a deadlock, a serialization
-    /// failure, or a lock or statement timeout (the bounds set in PersistenceSetup).
+    /// failure, or a lock or statement timeout (the bounds set in PersistenceSetup). A cancellation (the client went
+    /// away, the host is stopping) is never retried, even though Postgres reports it with the same 57014 code as a
+    /// statement timeout.
     /// </summary>
-    public static async Task<T> RunAsync<T>(AppDbContext db, Func<Task<T>> work)
+    public static async Task<T> RunAsync<T>(AppDbContext db, Func<Task<T>> work, CancellationToken cancellationToken = default)
     {
         try
         {
             return await work();
         }
-        catch (Exception first) when (IsTransient(first))
+        catch (Exception first) when (IsTransient(first, cancellationToken))
         {
             db.ChangeTracker.Clear();
             try
             {
                 return await work();
             }
-            catch (Exception second) when (IsTransient(second))
+            catch (Exception second) when (IsTransient(second, cancellationToken))
             {
                 throw new TransientDatabaseException(second);
             }
         }
     }
 
-    private static bool IsTransient(Exception exception) =>
-        (exception as PostgresException ?? exception.InnerException as PostgresException)?.SqlState
+    private static bool IsTransient(Exception exception, CancellationToken cancellationToken) =>
+        exception is not OperationCanceledException
+        && !cancellationToken.IsCancellationRequested
+        && (exception as PostgresException ?? exception.InnerException as PostgresException)?.SqlState
             is Deadlock or SerializationFailure or LockNotAvailable or QueryCanceled;
 }

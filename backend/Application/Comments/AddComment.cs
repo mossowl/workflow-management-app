@@ -57,7 +57,7 @@ public sealed class AddComment(AppDbContext db, TimeProvider clock)
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return CommandResult<CommentView>.Ok(View(comment));
-        });
+        }, cancellationToken);
     }
 
     private static CommentView View(Comment comment) => new(comment.Id, comment.Body, comment.AuthorId, comment.CreatedAt);

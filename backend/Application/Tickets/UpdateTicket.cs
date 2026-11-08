@@ -143,6 +143,6 @@ public sealed class UpdateTicket(AppDbContext db, TimeProvider clock)
             }
             await transaction.CommitAsync(cancellationToken);
             return CommandResult<TicketView>.Ok(TicketView.From(ticket));
-        });
+        }, cancellationToken);
     }
 }
