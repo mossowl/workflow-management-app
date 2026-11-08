@@ -13,8 +13,8 @@ KTD17 asks for axe on every journey state, a scripted keyboard-only journey, and
   keys and Enter: sign in, open New ticket, title, choose an assignee, create, open the ticket, start progress,
   comment, and resolve. At every stop it asserts that the focused control shows a visible focus outline.
 
-Results are recorded in `docs/evidence/m3.md`. At commit `485a804` all 8 axe tests and the keyboard journey passed in
-both projects, in two consecutive full runs.
+Results are recorded in `docs/evidence/m3.md`. At commits `485a804` and `2b26722`, all 8 axe tests and the keyboard
+journey passed in both projects, in two consecutive full runs each.
 
 ## Manual check (pending)
 
