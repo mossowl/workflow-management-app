@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using WorkflowApp.Application.Idempotency;
 using WorkflowApp.Application.Memberships;
+using WorkflowApp.Application.Notifications;
 using WorkflowApp.Application.Tickets;
 using WorkflowApp.Application.Validation;
 using WorkflowApp.Persistence;
@@ -35,8 +36,15 @@ public sealed class AddComment(AppDbContext db, TimeProvider clock)
         return await TransientRetry.RunAsync(db, async () =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            if (!(await MembershipLocks.ShareMembershipsAsync(db, orgId, [actorId], cancellationToken)).Contains(actorId)
-                || !await db.Tickets.AnyAsync(t => t.OrgId == orgId && t.Id == ticketId, cancellationToken))
+            if (!(await MembershipLocks.ShareMembershipsAsync(db, orgId, [actorId], cancellationToken)).Contains(actorId))
+            {
+                return CommandResult<CommentView>.Fail(ProblemKind.NotFound);
+            }
+            var ticket = await db.Tickets.AsNoTracking()
+                .Where(t => t.OrgId == orgId && t.Id == ticketId)
+                .Select(t => new { t.AssigneeId, t.CreatedById })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (ticket is null)
             {
                 return CommandResult<CommentView>.Fail(ProblemKind.NotFound);
             }
@@ -53,7 +61,9 @@ public sealed class AddComment(AppDbContext db, TimeProvider clock)
 
             var comment = new Comment { Id = commentId, OrgId = orgId, TicketId = ticketId, AuthorId = actorId, Body = text, CreatedAt = now };
             db.Comments.Add(comment);
-            db.ActivityEvents.Add(new TicketEvents(orgId, ticketId, actorId, now).Next(ActivityKinds.Commented, new CommentedPayload(commentId)));
+            var commented = new TicketEvents(orgId, ticketId, actorId, now).Next(ActivityKinds.Commented, new CommentedPayload(commentId));
+            db.ActivityEvents.Add(commented);
+            db.NotificationWork.AddRange(NotificationWorkRows.For(commented, Recipients.ForComment(actorId, ticket.AssigneeId, ticket.CreatedById)));
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return CommandResult<CommentView>.Ok(View(comment));

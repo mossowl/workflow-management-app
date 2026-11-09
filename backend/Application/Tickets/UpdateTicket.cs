@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using WorkflowApp.Application.Memberships;
+using WorkflowApp.Application.Notifications;
 using WorkflowApp.Application.Validation;
 using WorkflowApp.Persistence;
 using WorkflowApp.Persistence.Entities;
@@ -112,9 +113,17 @@ public sealed class UpdateTicket(AppDbContext db, TimeProvider clock)
             }
             if (input.Assignee.Present && input.Assignee.AssigneeId != ticket.AssigneeId)
             {
-                db.ActivityEvents.Add(input.Assignee.AssigneeId is { } newAssignee
-                    ? events.Next(ActivityKinds.Assigned, new AssignedPayload(newAssignee, ticket.AssigneeId))
-                    : events.Next(ActivityKinds.Unassigned, new UnassignedPayload(ticket.AssigneeId)));
+                if (input.Assignee.AssigneeId is { } newAssignee)
+                {
+                    var assignment = events.Next(ActivityKinds.Assigned, new AssignedPayload(newAssignee, ticket.AssigneeId));
+                    db.ActivityEvents.Add(assignment);
+                    db.NotificationWork.AddRange(NotificationWorkRows.For(assignment, Recipients.ForAssignment(actorId, newAssignee)));
+                }
+                else
+                {
+                    // Unassignment notifies nobody (R21).
+                    db.ActivityEvents.Add(events.Next(ActivityKinds.Unassigned, new UnassignedPayload(ticket.AssigneeId)));
+                }
                 ticket.AssigneeId = input.Assignee.AssigneeId;
                 changed = true;
             }

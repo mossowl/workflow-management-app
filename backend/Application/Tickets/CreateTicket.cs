@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using WorkflowApp.Application.Idempotency;
 using WorkflowApp.Application.Memberships;
+using WorkflowApp.Application.Notifications;
 using WorkflowApp.Application.Validation;
 using WorkflowApp.Persistence;
 using WorkflowApp.Persistence.Entities;
@@ -79,7 +80,9 @@ public sealed class CreateTicket(AppDbContext db, TimeProvider clock)
             db.ActivityEvents.Add(events.Next(ActivityKinds.Created, new CreatedPayload(title)));
             if (ticket.AssigneeId is { } assigned)
             {
-                db.ActivityEvents.Add(events.Next(ActivityKinds.Assigned, new AssignedPayload(assigned, null)));
+                var assignment = events.Next(ActivityKinds.Assigned, new AssignedPayload(assigned, null));
+                db.ActivityEvents.Add(assignment);
+                db.NotificationWork.AddRange(NotificationWorkRows.For(assignment, Recipients.ForAssignment(actorId, assigned)));
             }
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
