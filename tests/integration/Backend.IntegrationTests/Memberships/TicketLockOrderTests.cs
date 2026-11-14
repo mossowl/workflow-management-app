@@ -1,5 +1,11 @@
 using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Npgsql;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
+using WorkflowApp.Notifications;
 using static WorkflowApp.Backend.IntegrationTests.Infrastructure.SeedIds;
 
 namespace WorkflowApp.Backend.IntegrationTests.Memberships;
@@ -12,14 +18,27 @@ namespace WorkflowApp.Backend.IntegrationTests.Memberships;
 public sealed class TicketLockOrderTests(TestDatabase database) : IClassFixture<TestDatabase>, IAsyncLifetime
 {
     private static readonly TimeSpan Blocked = TimeSpan.FromMilliseconds(700);
+    private static readonly string[] LockErrors = ["40P01", "55P03", "57014"]; // deadlock, lock timeout, statement timeout
     private readonly DatabaseCommandCounter _counter = new();
+    private readonly CapturingLoggerProvider _logs = new();
     private AppFactory _factory = null!;
 
     public async ValueTask InitializeAsync()
     {
         _factory = new AppFactory(database.AppConnectionString,
-            new Dictionary<string, string?> { ["Testing:ResetEndpoint"] = "true" }, _counter.Attach);
+            new Dictionary<string, string?> { ["Testing:ResetEndpoint"] = "true" }, builder =>
+            {
+                _counter.Attach(builder);
+                builder.ConfigureLogging(logging => logging.AddProvider(_logs));
+            });
         await _factory.ResetAsync();
+    }
+
+    [Fact]
+    public void No_notification_worker_runs_beside_these_requests()
+    {
+        // Its membership share locks would add to the counted statements.
+        Assert.DoesNotContain(_factory.Services.GetServices<IHostedService>(), service => service is NotificationWorker);
     }
 
     public async ValueTask DisposeAsync() => await _factory.DisposeAsync();
@@ -105,15 +124,32 @@ public sealed class TicketLockOrderTests(TestDatabase database) : IClassFixture<
             var ada = await ApiSession.SignedInAsync(_factory, "ada");
             var ben = await ApiSession.SignedInAsync(_factory, "ben");
             var ticket = (await ben.CreateTicketAsync(Acme, $"Round {round}")).Id();
+            var before = _counter.ShareLockStatements;
 
             var responses = await Task.WhenAll(
                 ben.PatchTicketAsync(Acme, ticket, new { expectedVersion = 1, assigneeId = Ada }),
                 ada.SendAsync(HttpMethod.Delete, $"/api/organizations/{Acme}/members/{Ben}"));
 
-            Assert.Contains(responses[0].StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.NotFound });
-            Assert.Equal(HttpStatusCode.NoContent, responses[1].StatusCode);
+            // The assignment's handler sends one share-lock statement; two would mean a deadlock retry. When the removal
+            // commits first, the organization filter answers 404 before the handler runs, and it sends none.
+            var assignment = responses[0].StatusCode;
+            var statements = _counter.ShareLockStatements - before;
+            var ok = responses[1].StatusCode == HttpStatusCode.NoContent
+                && (assignment == HttpStatusCode.OK ? statements == 1 : assignment == HttpStatusCode.NotFound && statements <= 1);
+            Assert.True(ok, $"round {round}: assignment {(int)assignment} {await responses[0].Content.ReadAsStringAsync(TestContext.Current.CancellationToken)}; "
+                + $"removal {(int)responses[1].StatusCode} {await responses[1].Content.ReadAsStringAsync(TestContext.Current.CancellationToken)}; "
+                + $"assignment share-lock statements {statements}; {Diagnostics()}");
         }
-        AssertNoRetry(handlerRequests: 20); // a create and an assignment per round
+    }
+
+    /// <summary>The counter and any lock-related database errors the app logged, retried ones included.</summary>
+    private string Diagnostics()
+    {
+        var errors = _logs.Entries
+            .Select(entry => entry.Exception as PostgresException ?? entry.Exception?.InnerException as PostgresException)
+            .Where(error => error is not null && LockErrors.Contains(error.SqlState))
+            .Select(error => $"{error!.SqlState} {error.MessageText}");
+        return $"share-lock statements {_counter.ShareLockStatements}; lock errors [{string.Join("; ", errors)}]";
     }
 
     /// <summary>One share-lock statement per handler request: none was retried after a deadlock.</summary>

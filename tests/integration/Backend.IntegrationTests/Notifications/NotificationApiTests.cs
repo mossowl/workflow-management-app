@@ -54,6 +54,23 @@ public sealed class NotificationApiTests(TestDatabase database) : IClassFixture<
     }
 
     [Fact]
+    public async Task A_member_of_both_organizations_cannot_mark_an_Acme_notification_through_the_Globex_routes()
+    {
+        // Same recipient, other organization: only the organization predicate stands between Cy and the row.
+        var cy = await ApiSession.SignedInAsync(_factory, "cy");
+        await _ada.PatchTicketAsync(Acme, _ticket, new { expectedVersion = 1, assigneeId = Cy });
+        await DeliverAsync();
+        var acmeNotification = (await ListAsync(cy, Acme)).GetProperty("items")[0].Id();
+
+        var read = await cy.SendAsync(HttpMethod.Post, $"/api/organizations/{Globex}/notifications/{acmeNotification}/read");
+        var readAll = await cy.SendAsync(HttpMethod.Post, $"/api/organizations/{Globex}/notifications/read-all", new { upToId = acmeNotification });
+
+        Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, readAll.StatusCode);
+        Assert.Equal(1, await UnreadAsync(cy, Acme));
+    }
+
+    [Fact]
     public async Task Marking_someone_elses_or_another_organizations_notification_is_404()
     {
         var adas = (await ListAsync(_ada, Acme)).GetProperty("items")[0].Id();

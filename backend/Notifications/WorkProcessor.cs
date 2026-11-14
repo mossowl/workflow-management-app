@@ -46,6 +46,17 @@ public sealed class WorkProcessor(
     private async Task<ProcessOutcome> DeliverAsync(ClaimedWork work, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // The batch shares one claim deadline, and this item may have waited for the ones before it. Renew the claim
+        // (or find it taken over) before waiting on any lock; the row lock this takes also hides the row from other
+        // workers' SKIP LOCKED claims until this transaction ends.
+        var renewed = await db.Database.ExecuteSqlAsync($"""
+            UPDATE notification_work SET claimed_until = now() + {options.Value.ClaimDuration}
+            WHERE id = {work.Id} AND claim_token = {work.ClaimToken}
+            """, cancellationToken);
+        if (renewed == 0)
+        {
+            return ProcessOutcome.LostClaim;
+        }
         var members = await MembershipLocks.ShareMembershipsAsync(db, work.OrgId, [work.RecipientId], cancellationToken);
         if (!members.Contains(work.RecipientId))
         {
@@ -83,7 +94,7 @@ public sealed class WorkProcessor(
     private static Task InsertNotificationAsync(AppDbContext context, ClaimedWork work, CancellationToken cancellationToken) =>
         context.Database.ExecuteSqlAsync($"""
             INSERT INTO notifications (id, org_id, recipient_id, event_id, ticket_id, created_at)
-            SELECT {Guid.CreateVersion7()}, e.org_id, {work.RecipientId}, e.id, e.ticket_id, now()
+            SELECT {Guid.CreateVersion7()}, e.org_id, {work.RecipientId}, e.id, e.ticket_id, clock_timestamp()
             FROM activity_events e
             WHERE e.org_id = {work.OrgId} AND e.id = {work.EventId}
             ON CONFLICT (event_id, recipient_id) DO NOTHING

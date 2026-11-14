@@ -33,12 +33,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderList(items: NotificationItem[]) {
+function renderList(items: NotificationItem[], unreadCount = 0) {
   fetchMock.mockImplementation(async (input, init) => {
     const url = String(input);
     if (url.endsWith("/notifications") && init?.method === "GET") return Response.json({ items, nextCursor: null });
     if (url.includes("/read")) return new Response(null, { status: 204 });
-    if (url.endsWith("/unread-count")) return Response.json({ count: 0 });
+    if (url.endsWith("/unread-count")) return Response.json({ count: unreadCount });
     throw new Error(`unexpected ${init?.method} ${url}`);
   });
   const queryClient = createQueryClient();
@@ -97,6 +97,20 @@ test("mark all as read sends the newest notification seen and announces it", asy
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ upToId: "2" });
   });
   expect(await screen.findByText("All notifications marked as read.")).toBeTruthy();
+});
+
+test("mark all as read stays available while unread notifications sit on pages not loaded yet", async () => {
+  renderList([item("2", "commented", "2026-10-12T10:00:00.000000Z")], 3);
+
+  const button = await screen.findByRole("button", { name: "Mark all as read" });
+  await vi.waitFor(() => expect(button.matches(":disabled")).toBe(false));
+});
+
+test("mark all as read is disabled when nothing is unread", async () => {
+  renderList([item("2", "commented", "2026-10-12T10:00:00.000000Z")], 0);
+
+  const button = await screen.findByRole("button", { name: "Mark all as read" });
+  await vi.waitFor(() => expect(button.matches(":disabled")).toBe(true));
 });
 
 test("opening a notification marks it read and then goes to its ticket", async () => {

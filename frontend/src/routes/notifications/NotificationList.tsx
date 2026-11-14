@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useOutletContext } from "react-router";
 import { api } from "../../api/client";
-import { queryKeys } from "../../api/queries";
+import { queryKeys, useUnreadCount } from "../../api/queries";
 import type { NotificationItem, Organization, Page } from "../../api/types";
 import { RetryableError } from "../../components/RetryableError";
 import { useAnnounce } from "../../components/StatusRegion";
@@ -46,7 +46,9 @@ export function NotificationList() {
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const items = notifications.data?.pages.flatMap((page) => page.items) ?? [];
-  const anyUnread = items.some((n) => n.readAt === null);
+  // Older unread notifications may sit on pages not loaded yet; mark-all covers them too.
+  const unreadCount = useUnreadCount(org.id);
+  const anyUnread = items.some((n) => n.readAt === null) || (unreadCount.data ?? 0) > 0;
 
   const refresh = () => {
     void queryClient.invalidateQueries({

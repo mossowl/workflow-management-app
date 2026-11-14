@@ -55,7 +55,8 @@ docker compose exec app dotnet WorkflowApp.Api.dll notifications replay --all-fa
 ```
 
 It prints `Replayed N`. Replaying a specific row that is not `failed` changes nothing and exits 1; a malformed `--id` or
-`--org` changes nothing and exits 2 with the usage text. Commands run in one
+`--org`, an unknown option or a stray argument changes nothing and exits 2 with the usage text. Options take
+`--name value` or `--name=value`; only `--Section:Key=value` (a colon in the name) is a configuration override. Commands run in one
 transaction with a 10-minute statement timeout, not the app's 30-second request bound, so `--all-failed` on a large
 backlog can finish.
 

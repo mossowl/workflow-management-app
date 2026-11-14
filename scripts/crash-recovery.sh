@@ -4,8 +4,9 @@
 # It needs the Docker socket, which containers do not get, so it cannot run inside dev or e2e.
 #
 # Steps: stop every other worker on the shared database, seed N pending work rows, start the app, kill it
-# (SIGKILL) mid-run, start it again, wait for the backlog to drain (killed claims expire after 60 s), then assert
-# exactly one notification per (event, recipient), nothing failed, and the ticket rows unchanged.
+# (SIGKILL) mid-run while it holds claims, start it again, wait for the backlog to drain (killed claims expire after
+# 60 s), then assert exactly one notification per (event, recipient), nothing failed, at least one killed claim taken
+# over, and the ticket rows unchanged. It leaves the marker tickets behind; reset the database afterwards.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -52,19 +53,27 @@ TICKETS="SELECT md5(string_agg(t::text, ',' ORDER BY t.id)) FROM tickets t WHERE
 tickets_before="$(sql "$TICKETS")"
 states() { sql "SELECT string_agg(state || '=' || n, ' ' ORDER BY state) FROM (SELECT w.state, count(*) n $SCOPE GROUP BY w.state) s"; }
 
-log "starting the app; it begins draining at once"
-docker compose up -d app >/dev/null
-deadline=$((SECONDS + 120))
-until [ "$(sql "SELECT count(*) $SCOPE AND w.state = 'done'")" -ge $((ROWS / 10)) ]; do
-  [ $SECONDS -lt $deadline ] || { log "worker made no progress"; exit 1; }
-  sleep 0.2
+# Kill only while the app holds claims, so the restart must take expired claims over. A kill can land between
+# batches; then start again and retry, up to five times.
+for try in 1 2 3 4 5; do
+  log "starting the app (try $try); it begins draining at once"
+  docker compose up -d app >/dev/null
+  target=$(( $(sql "SELECT count(*) $SCOPE AND w.state = 'done'") + ROWS / 10 ))
+  deadline=$((SECONDS + 120))
+  until [ "$(sql "SELECT count(*) $SCOPE AND w.state = 'done'")" -ge "$target" ] \
+    && [ "$(sql "SELECT count(*) $SCOPE AND w.state = 'claimed'")" -gt 0 ]; do
+    [ $SECONDS -lt $deadline ] || { log "worker made no progress"; exit 1; }
+    sleep 0.2
+  done
+  docker compose kill app >/dev/null
+  log "killed the app mid-run: $(states)"
+  if [ "$(sql "SELECT count(*) $SCOPE AND w.state = 'pending'")" -eq 0 ]; then
+    log "the backlog finished before the kill; rerun with more rows" >&2
+    exit 1
+  fi
+  [ "$(sql "SELECT count(*) $SCOPE AND w.state = 'claimed'")" -gt 0 ] && break
+  [ "$try" -lt 5 ] || { log "no kill landed while claims were held" >&2; exit 1; }
 done
-docker compose kill app >/dev/null
-log "killed the app mid-run: $(states)"
-if [ "$(sql "SELECT count(*) $SCOPE AND w.state IN ('pending', 'claimed')")" -eq 0 ]; then
-  log "the backlog finished before the kill; rerun with more rows" >&2
-  exit 1
-fi
 
 log "restarting the app"
 docker compose up -d --wait app >/dev/null
@@ -83,8 +92,9 @@ tickets_after="$(sql "$TICKETS")"
 
 log "rows=$ROWS notifications=$notifications distinct(event,recipient)=$distinct failed=$failed reclaimed(attempts>1)=$reclaimed"
 log "tickets md5 before=$tickets_before after=$tickets_after"
-[ "$notifications" -eq "$ROWS" ] && [ "$distinct" -eq "$ROWS" ] && [ "$failed" -eq 0 ] && [ "$tickets_before" = "$tickets_after" ] || {
+[ "$notifications" -eq "$ROWS" ] && [ "$distinct" -eq "$ROWS" ] && [ "$failed" -eq 0 ] && [ "$reclaimed" -gt 0 ] \
+  && [ "$tickets_before" = "$tickets_after" ] || {
   log "FAIL"
   exit 1
 }
-log "PASS: exactly one notification per (event, recipient); tickets unchanged"
+log "PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged"

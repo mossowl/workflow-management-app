@@ -14,13 +14,27 @@ public static class NotificationCommands
     // The app's 30 s statement bound (PersistenceSetup) is for requests; operator commands may touch many rows.
     private const string OperatorStatementTimeout = "SET LOCAL statement_timeout = '10min'";
 
+    private static readonly Dictionary<string, string[]> KnownOptions = new()
+    {
+        ["list"] = ["state", "org"],
+        ["replay"] = ["id", "all-failed", "org"],
+    };
+
+    // Options that take no value, so a stray argument after one is refused rather than read as its value.
+    private static readonly string[] Flags = ["all-failed"];
+
     public static async Task<int> RunAsync(string[] args)
     {
-        if (args.Length == 0 || args[0] is not ("list" or "replay"))
+        if (args.Length == 0 || !KnownOptions.TryGetValue(args[0], out var known))
         {
             return Usage();
         }
-        var options = ParseOptions(args[1..], out var configuration);
+        // An option this command does not know (or a stray argument) is refused before anything runs: ignoring it
+        // could widen a replay.
+        if (ParseOptions(args[1..], out var configuration) is not { } options || options.Keys.Any(name => !known.Contains(name)))
+        {
+            return Usage();
+        }
         var builder = Host.CreateApplicationBuilder(configuration);
         builder.Services.AddWorkflowCore(builder.Configuration);
         using var host = builder.Build();
@@ -124,23 +138,35 @@ public static class NotificationCommands
     }
 
     /// <summary>
-    /// Splits <c>--name value</c> and bare <c>--flag</c> options from <c>--Section:Key=value</c> configuration overrides,
-    /// which go to the host builder.
+    /// Splits options (<c>--name value</c>, <c>--name=value</c>, bare <c>--flag</c>) from configuration overrides, which
+    /// go to the host builder. Only <c>--Section:Key=value</c>, with a colon in the name, is configuration. Null when an
+    /// argument is not an option at all.
     /// </summary>
-    private static Dictionary<string, string?> ParseOptions(string[] args, out string[] configuration)
+    private static Dictionary<string, string?>? ParseOptions(string[] args, out string[] configuration)
     {
         var options = new Dictionary<string, string?>();
         var config = new List<string>();
+        configuration = [];
         for (var i = 0; i < args.Length; i++)
         {
-            if (args[i].Contains('='))
+            if (!args[i].StartsWith("--", StringComparison.Ordinal))
+            {
+                return null;
+            }
+            var equals = args[i].IndexOf('=', StringComparison.Ordinal);
+            var name = equals < 0 ? args[i][2..] : args[i][2..equals];
+            if (name.Contains(':', StringComparison.Ordinal))
             {
                 config.Add(args[i]);
             }
-            else if (args[i].StartsWith("--", StringComparison.Ordinal))
+            else if (equals >= 0)
             {
-                var hasValue = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal);
-                options[args[i][2..]] = hasValue ? args[++i] : null;
+                options[name] = args[i][(equals + 1)..];
+            }
+            else
+            {
+                var hasValue = !Flags.Contains(name) && i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal);
+                options[name] = hasValue ? args[++i] : null;
             }
         }
         configuration = [.. config];

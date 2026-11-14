@@ -70,6 +70,27 @@ public sealed class WorkerTests(TestDatabase database) : IClassFixture<TestDatab
     }
 
     [Fact]
+    public async Task An_item_that_waits_in_its_batch_renews_its_claim_so_a_second_worker_cannot_take_it()
+    {
+        // The batch's claim nearly ran out before this item's turn; it then waits on the membership lock.
+        await WorkFixtures.InsertPendingWorkAsync(database, 1, Ben);
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var work = Assert.Single(await scope.ServiceProvider.GetRequiredService<WorkClaimer>().ClaimAsync(TestContext.Current.CancellationToken));
+        await database.ExecuteAsync("UPDATE notification_work SET claimed_until = now() + interval '300 milliseconds'");
+        await using var removal = await LockHolder.BeginAsync(database);
+        await removal.ExecuteAsync($"SELECT 1 FROM memberships WHERE org_id = '{Acme}' AND user_id = '{Ben}' FOR UPDATE");
+
+        var delivery = NewProcessor(scope).ProcessAsync(work, TestContext.Current.CancellationToken);
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        var secondWorker = await Pump.RunOnceAsync(TestContext.Current.CancellationToken);
+        await removal.RollbackAsync();
+
+        Assert.Equal(0, secondWorker);
+        Assert.Equal(ProcessOutcome.Done, await delivery);
+        Assert.Equal([("done", 1)], await WorkFixtures.WorkAsync(database));
+    }
+
+    [Fact]
     public async Task A_late_worker_whose_claim_was_taken_over_rolls_back_without_touching_the_row()
     {
         await WorkFixtures.InsertPendingWorkAsync(database, 1, Ben);

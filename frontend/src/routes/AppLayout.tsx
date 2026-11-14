@@ -48,7 +48,8 @@ export function AppLayout() {
             Tickets
           </NavLink>
           <NavLink to={`/orgs/${org.id}/members`}>Members</NavLink>
-          <UnreadBadge orgId={org.id} />
+          {/* Keyed so an organization switch starts afresh instead of announcing the new count as a rise. */}
+          <UnreadBadge key={org.id} orgId={org.id} />
         </nav>
         <p className="signed-in-as">Signed in as {user?.displayName}</p>
         <button type="button" onClick={signOut}>

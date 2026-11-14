@@ -33,7 +33,33 @@ public sealed class NotificationCommandTests(TestDatabase database) : IClassFixt
         Assert.Equal(0, exit);
         Assert.Contains(failedId.ToString(), output, StringComparison.Ordinal);
         Assert.Contains("simulated delivery failure", output, StringComparison.Ordinal);
-        Assert.DoesNotContain("pending", output.Split('\n').Skip(1).FirstOrDefault() ?? "", StringComparison.Ordinal);
+        Assert.Equal(["failed"], States(output));
+    }
+
+    [Fact]
+    public async Task List_accepts_the_name_equals_value_form()
+    {
+        var (exit, output) = await RunAsync("notifications", "list", "--state=pending");
+
+        Assert.Equal(0, exit);
+        Assert.Equal(["pending"], States(output));
+    }
+
+    [Fact]
+    public async Task Replay_with_org_equals_value_touches_only_that_organization()
+    {
+        await database.ExecuteAsync("UPDATE notification_work SET state = 'failed', attempts = 5");
+
+        var (exit, output) = await RunAsync("notifications", "replay", "--all-failed", $"--org={Globex}");
+
+        Assert.Equal(0, exit);
+        Assert.Contains("Replayed 0", output, StringComparison.Ordinal);
+        Assert.Equal(2L, await database.ScalarAsync<long>("SELECT count(*) FROM notification_work WHERE state = 'failed'"));
+
+        (exit, output) = await RunAsync("notifications", "replay", "--all-failed", $"--org={Acme}");
+
+        Assert.Equal(0, exit);
+        Assert.Contains("Replayed 2", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -82,8 +108,11 @@ public sealed class NotificationCommandTests(TestDatabase database) : IClassFixt
 
     [Theory]
     [InlineData("--all-failed", "--org", "acme")]
+    [InlineData("--all-failed", "--org=acme")]
     [InlineData("--id", "not-an-id", "--all-failed")]
-    public async Task A_mistyped_filter_replays_nothing(params string[] filter)
+    [InlineData("--all-failed", "--orgs", "0199a000-0000-7000-8000-000000000002")]
+    [InlineData("--all-failed", "0199a000-0000-7000-8000-000000000002")]
+    public async Task A_mistyped_or_unknown_option_replays_nothing(params string[] filter)
     {
         await database.ExecuteAsync("UPDATE notification_work SET state = 'failed', attempts = 5");
 
@@ -91,6 +120,13 @@ public sealed class NotificationCommandTests(TestDatabase database) : IClassFixt
 
         Assert.Equal(2, exit);
         Assert.Equal(2L, await database.ScalarAsync<long>("SELECT count(*) FROM notification_work WHERE state = 'failed'"));
+    }
+
+    /// <summary>The distinct states in a <c>list</c> output: every line between the header and the summary.</summary>
+    private static string[] States(string output)
+    {
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        return [.. lines[1..^1].Select(line => line.Split('\t')[1]).Distinct()];
     }
 
     private async Task<(int Exit, string Output)> RunAsync(params string[] args)
