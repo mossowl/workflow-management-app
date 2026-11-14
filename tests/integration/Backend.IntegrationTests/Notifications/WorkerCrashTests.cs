@@ -22,7 +22,7 @@ public sealed class WorkerCrashTests(TestDatabase database) : IClassFixture<Test
         var ticketsBefore = await TicketsSnapshotAsync();
 
         await using (var crashing = new AppFactory(database.AppConnectionString,
-            new Dictionary<string, string?> { ["Notifications:FaultInjection"] = "crash-after-notification" }))
+            new Dictionary<string, string?> { ["Notifications:FaultInjection"] = NotificationOptions.CrashAfterNotification }))
         {
             await Assert.ThrowsAsync<InjectedWorkerCrashException>(
                 () => crashing.Services.GetRequiredService<NotificationPump>().RunOnceAsync(TestContext.Current.CancellationToken));

@@ -413,7 +413,14 @@ namespace WorkflowApp.Persistence.Migrations
 
                     b.HasIndex("OrgId", "EventId");
 
+                    b.HasIndex("OrgId", "RecipientId")
+                        .HasDatabaseName("IX_notifications_unread")
+                        .HasFilter("read_at IS NULL");
+
                     b.HasIndex("OrgId", "TicketId");
+
+                    b.HasIndex("OrgId", "RecipientId", "CreatedAt", "Id")
+                        .IsDescending(false, false, true, true);
 
                     b.ToTable("notifications", (string)null);
                 });
@@ -472,10 +479,18 @@ namespace WorkflowApp.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClaimedUntil")
+                        .HasDatabaseName("IX_notification_work_claimed_until")
+                        .HasFilter("state = 'claimed'");
+
                     b.HasIndex("RecipientId");
 
                     b.HasIndex("EventId", "RecipientId")
                         .IsUnique();
+
+                    b.HasIndex("NextAttemptAt", "Id")
+                        .HasDatabaseName("IX_notification_work_due")
+                        .HasFilter("state = 'pending'");
 
                     b.HasIndex("OrgId", "EventId");
 

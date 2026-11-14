@@ -29,7 +29,11 @@ public static class NotificationCommands
         await using var transaction = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlRawAsync(OperatorStatementTimeout);
 
-        var exit = args[0] == "list" ? await ListAsync(db, options) : await ReplayAsync(db, options);
+        var exit = args[0] switch
+        {
+            "list" => await ListAsync(db, options),
+            _ => await ReplayAsync(db, options),
+        };
         await transaction.CommitAsync();
         return exit;
     }
@@ -45,36 +49,50 @@ public static class NotificationCommands
             }
             query = query.Where(w => w.State == state);
         }
-        if (OrgFilter(options) is { } orgId)
+        if (!TryOrgFilter(options, out var orgId))
         {
-            query = query.Where(w => w.OrgId == orgId);
+            return Usage();
         }
-        var rows = await query.OrderBy(w => w.CreatedAt).ThenBy(w => w.Id).ToListAsync();
+        if (orgId is { } org)
+        {
+            query = query.Where(w => w.OrgId == org);
+        }
 
         Console.WriteLine("id\tstate\tattempts\tnext_attempt_at\tcreated_at\torg_id\tevent_id\trecipient_id\tlast_error");
-        foreach (var w in rows)
+        var count = 0;
+        await foreach (var w in query.OrderBy(w => w.CreatedAt).ThenBy(w => w.Id).AsAsyncEnumerable())
         {
             Console.WriteLine($"{w.Id}\t{StoredEnum.Name(w.State)}\t{w.Attempts}\t{w.NextAttemptAt:O}\t{w.CreatedAt:O}\t{w.OrgId}\t{w.EventId}\t{w.RecipientId}\t{w.LastError}");
+            count++;
         }
-        var oldestPending = rows.Where(w => w.State == NotificationWorkState.Pending).Select(w => (DateTimeOffset?)w.CreatedAt).Min();
-        Console.WriteLine($"{rows.Count} rows; oldest pending: {(oldestPending is { } at ? $"{(DateTimeOffset.UtcNow - at).TotalSeconds:F0} s ago" : "none")}");
+        var oldestPending = await query.Where(w => w.State == NotificationWorkState.Pending).MinAsync(w => (DateTimeOffset?)w.CreatedAt);
+        Console.WriteLine($"{count} rows; oldest pending: {(oldestPending is { } at ? $"{(DateTimeOffset.UtcNow - at).TotalSeconds:F0} s ago" : "none")}");
         return 0;
     }
 
     private static async Task<int> ReplayAsync(AppDbContext db, IReadOnlyDictionary<string, string?> options)
     {
         var failed = db.NotificationWork.Where(w => w.State == NotificationWorkState.Failed);
-        if (options.TryGetValue("id", out var idText) && Guid.TryParse(idText, out var id))
+        // A mistyped ID or organization must not widen a replay to every failed row.
+        if (options.TryGetValue("id", out var idText))
         {
+            if (!Guid.TryParse(idText, out var id))
+            {
+                return Usage();
+            }
             failed = failed.Where(w => w.Id == id);
         }
         else if (!options.ContainsKey("all-failed"))
         {
             return Usage();
         }
-        if (OrgFilter(options) is { } orgId)
+        if (!TryOrgFilter(options, out var orgId))
         {
-            failed = failed.Where(w => w.OrgId == orgId);
+            return Usage();
+        }
+        if (orgId is { } org)
+        {
+            failed = failed.Where(w => w.OrgId == org);
         }
 
         var replayed = await failed.ExecuteUpdateAsync(set => set
@@ -89,8 +107,21 @@ public static class NotificationCommands
         return replayed == 0 && options.ContainsKey("id") ? 1 : 0;
     }
 
-    private static Guid? OrgFilter(IReadOnlyDictionary<string, string?> options) =>
-        options.TryGetValue("org", out var org) && Guid.TryParse(org, out var orgId) ? orgId : null;
+    /// <summary>False when <c>--org</c> is given but is not an organization ID.</summary>
+    private static bool TryOrgFilter(IReadOnlyDictionary<string, string?> options, out Guid? orgId)
+    {
+        orgId = null;
+        if (!options.TryGetValue("org", out var text))
+        {
+            return true;
+        }
+        if (!Guid.TryParse(text, out var parsed))
+        {
+            return false;
+        }
+        orgId = parsed;
+        return true;
+    }
 
     /// <summary>
     /// Splits <c>--name value</c> and bare <c>--flag</c> options from <c>--Section:Key=value</c> configuration overrides,

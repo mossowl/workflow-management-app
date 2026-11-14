@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WorkflowApp.Application.Memberships;
 using WorkflowApp.Persistence;
+using WorkflowApp.Persistence.Entities;
 
 namespace WorkflowApp.Notifications;
 
@@ -47,25 +49,25 @@ public sealed class WorkProcessor(
         var members = await MembershipLocks.ShareMembershipsAsync(db, work.OrgId, [work.RecipientId], cancellationToken);
         if (!members.Contains(work.RecipientId))
         {
-            return await CompleteAsync(work, "skipped", transaction, cancellationToken);
+            return await CompleteAsync(work, NotificationWorkState.Skipped, transaction, cancellationToken);
         }
 
-        if (options.Value.FaultInjection == "crash-after-notification")
+        if (options.Value.FaultInjection == NotificationOptions.CrashAfterNotification)
         {
             await InsertNotificationInOwnTransactionAsync(work, cancellationToken);
             throw new InjectedWorkerCrashException();
         }
 
         await InsertNotificationAsync(db, work, cancellationToken);
-        return await CompleteAsync(work, "done", transaction, cancellationToken);
+        return await CompleteAsync(work, NotificationWorkState.Done, transaction, cancellationToken);
     }
 
     private async Task<ProcessOutcome> CompleteAsync(
-        ClaimedWork work, string state, Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction, CancellationToken cancellationToken)
+        ClaimedWork work, NotificationWorkState state, IDbContextTransaction transaction, CancellationToken cancellationToken)
     {
         var completed = await db.Database.ExecuteSqlAsync($"""
             UPDATE notification_work
-            SET state = {state}, claim_token = NULL, claimed_until = NULL, updated_at = now()
+            SET state = {StoredEnum.Name(state)}, claim_token = NULL, claimed_until = NULL, updated_at = now()
             WHERE id = {work.Id} AND claim_token = {work.ClaimToken}
             """, cancellationToken);
         if (completed == 0)
@@ -75,7 +77,7 @@ public sealed class WorkProcessor(
             return ProcessOutcome.LostClaim;
         }
         await transaction.CommitAsync(cancellationToken);
-        return state == "done" ? ProcessOutcome.Done : ProcessOutcome.Skipped;
+        return state == NotificationWorkState.Done ? ProcessOutcome.Done : ProcessOutcome.Skipped;
     }
 
     private static Task InsertNotificationAsync(AppDbContext context, ClaimedWork work, CancellationToken cancellationToken) =>
@@ -97,10 +99,11 @@ public sealed class WorkProcessor(
     {
         var settings = options.Value;
         var exhausted = work.Attempts >= settings.MaxAttempts;
+        var state = exhausted ? NotificationWorkState.Failed : NotificationWorkState.Pending;
         await using var scope = scopes.CreateAsyncScope();
         var updated = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync($"""
             UPDATE notification_work
-            SET state = {(exhausted ? "failed" : "pending")}, next_attempt_at = now() + {Backoff(work.Attempts, settings)},
+            SET state = {StoredEnum.Name(state)}, next_attempt_at = now() + {Backoff(work.Attempts, settings)},
                 last_error = {Truncate(exception.Message)}, claim_token = NULL, claimed_until = NULL, updated_at = now()
             WHERE id = {work.Id} AND claim_token = {work.ClaimToken}
             """, cancellationToken);

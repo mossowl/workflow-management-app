@@ -1,8 +1,6 @@
 using WorkflowApp.Api.Cli;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
 using WorkflowApp.Backend.IntegrationTests.Notifications;
-using Microsoft.Extensions.DependencyInjection;
-using WorkflowApp.Notifications;
 using static WorkflowApp.Backend.IntegrationTests.Infrastructure.SeedIds;
 
 namespace WorkflowApp.Backend.IntegrationTests.Cli;
@@ -52,9 +50,7 @@ public sealed class NotificationCommandTests(TestDatabase database) : IClassFixt
             r => (r.GetString(0), r.GetInt32(1), r.GetString(2))))[0]);
 
         await using var factory = new AppFactory(database.AppConnectionString);
-        while (await factory.Services.GetRequiredService<NotificationPump>().RunOnceAsync(TestContext.Current.CancellationToken) > 0)
-        {
-        }
+        await WorkFixtures.DrainAsync(factory);
         Assert.Equal("done", await database.ScalarAsync<string>($"SELECT state FROM notification_work WHERE id = '{failedId}'"));
     }
 
@@ -82,6 +78,19 @@ public sealed class NotificationCommandTests(TestDatabase database) : IClassFixt
 
         Assert.NotEqual(0, exit);
         Assert.Equal("pending", await database.ScalarAsync<string>($"SELECT state FROM notification_work WHERE id = '{pendingId}'"));
+    }
+
+    [Theory]
+    [InlineData("--all-failed", "--org", "acme")]
+    [InlineData("--id", "not-an-id", "--all-failed")]
+    public async Task A_mistyped_filter_replays_nothing(params string[] filter)
+    {
+        await database.ExecuteAsync("UPDATE notification_work SET state = 'failed', attempts = 5");
+
+        var (exit, _) = await RunAsync(["notifications", "replay", .. filter]);
+
+        Assert.Equal(2, exit);
+        Assert.Equal(2L, await database.ScalarAsync<long>("SELECT count(*) FROM notification_work WHERE state = 'failed'"));
     }
 
     private async Task<(int Exit, string Output)> RunAsync(params string[] args)

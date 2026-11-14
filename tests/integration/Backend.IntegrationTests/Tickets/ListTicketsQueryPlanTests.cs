@@ -1,7 +1,4 @@
-using System.Data.Common;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Time.Testing;
 using WorkflowApp.Application.Tickets;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
@@ -11,8 +8,7 @@ using static WorkflowApp.Backend.IntegrationTests.Infrastructure.SeedIds;
 namespace WorkflowApp.Backend.IntegrationTests.Tickets;
 
 /// <summary>
-/// The list query uses the KTD11 indexes. Captures the exact SQL and parameters EF sends and EXPLAINs them on the same
-/// connection, with sequential scans disabled so the small test table does not tempt the planner away from them.
+/// The list query uses the KTD11 indexes (see <see cref="ExplainInterceptor"/>).
 /// </summary>
 public sealed class ListTicketsQueryPlanTests(TestDatabase database) : IClassFixture<TestDatabase>, IAsyncLifetime
 {
@@ -57,7 +53,7 @@ public sealed class ListTicketsQueryPlanTests(TestDatabase database) : IClassFix
 
     private async Task<string> PlanAsync(string? status)
     {
-        var explain = new ExplainInterceptor();
+        var explain = new ExplainInterceptor("FROM tickets");
         await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(database.AppConnectionString)
             .AddInterceptors(explain)
@@ -65,34 +61,5 @@ public sealed class ListTicketsQueryPlanTests(TestDatabase database) : IClassFix
         var result = await new ListTickets(db).ExecuteAsync(Acme, Ada, status, assignee: null, cursor: null, pageSize: null, TestContext.Current.CancellationToken);
         Assert.Null(result.Problem);
         return explain.Plan ?? throw new InvalidOperationException("No query was captured.");
-    }
-
-    private sealed class ExplainInterceptor : DbCommandInterceptor
-    {
-        public string? Plan { get; private set; }
-
-        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
-        {
-            if (command.CommandText.Contains("FROM tickets", StringComparison.Ordinal))
-            {
-                await using var setting = command.Connection!.CreateCommand();
-                setting.CommandText = "SET enable_seqscan = off";
-                await setting.ExecuteNonQueryAsync(cancellationToken);
-
-                await using var explain = command.Connection.CreateCommand();
-                explain.CommandText = "EXPLAIN (FORMAT JSON) " + command.CommandText;
-                foreach (DbParameter parameter in command.Parameters)
-                {
-                    var copy = explain.CreateParameter();
-                    copy.ParameterName = parameter.ParameterName;
-                    copy.Value = parameter.Value;
-                    copy.DbType = parameter.DbType;
-                    explain.Parameters.Add(copy);
-                }
-                Plan = JsonSerializer.Serialize(JsonDocument.Parse((string)(await explain.ExecuteScalarAsync(cancellationToken))!));
-            }
-            return result;
-        }
     }
 }

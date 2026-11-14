@@ -32,7 +32,14 @@ public sealed class NotificationWorker(NotificationPump pump, IOptions<Notificat
             }
             if (claimed == 0)
             {
-                await Task.Delay(options.Value.IdleDelay, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
+                try
+                {
+                    await Task.Delay(options.Value.IdleDelay, stoppingToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
             }
         }
     }

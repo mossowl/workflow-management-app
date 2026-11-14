@@ -1,4 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
+using WorkflowApp.Notifications;
 using static WorkflowApp.Backend.IntegrationTests.Infrastructure.SeedIds;
 
 namespace WorkflowApp.Backend.IntegrationTests.Notifications;
@@ -29,4 +31,13 @@ public static class WorkFixtures
         database.RowsAsync("SELECT state, attempts FROM notification_work ORDER BY created_at, id", r => (r.GetString(0), r.GetInt32(1)));
 
     public static Task<long> CountAsync(TestDatabase database, string sql) => database.ScalarAsync<long>(sql);
+
+    /// <summary>Runs worker passes until nothing is due.</summary>
+    public static async Task DrainAsync(AppFactory factory)
+    {
+        var pump = factory.Services.GetRequiredService<NotificationPump>();
+        while (await pump.RunOnceAsync(TestContext.Current.CancellationToken) > 0)
+        {
+        }
+    }
 }

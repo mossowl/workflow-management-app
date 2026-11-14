@@ -20,12 +20,14 @@ export function UnreadBadge({ orgId }: { orgId: string }) {
   const unread = useUnreadCount(orgId);
   const announce = useAnnounce();
   const previous = useRef<number | undefined>(undefined);
+  const lastPathname = useRef(pathname);
   const count = unread.data ?? 0;
 
+  // The query fetches on mount; refetch only when the user moves on.
   useEffect(() => {
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.unreadCount(orgId),
-    });
+    if (lastPathname.current === pathname) return;
+    lastPathname.current = pathname;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.unreadCount(orgId) });
   }, [pathname, orgId, queryClient]);
 
   useEffect(() => {

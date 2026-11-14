@@ -83,8 +83,8 @@ export interface NotificationItem {
   id: string;
   ticketId: string;
   ticketTitle: string;
-  /** The event that caused it: "assigned" or "commented". */
-  kind: string;
+  /** The event that caused it. */
+  kind: "assigned" | "commented";
   actor: Person;
   createdAt: string;
   readAt: string | null;

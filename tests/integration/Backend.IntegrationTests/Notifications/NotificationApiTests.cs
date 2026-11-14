@@ -1,8 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.Extensions.DependencyInjection;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
-using WorkflowApp.Notifications;
 using static WorkflowApp.Backend.IntegrationTests.Infrastructure.SeedIds;
 
 namespace WorkflowApp.Backend.IntegrationTests.Notifications;
@@ -142,12 +140,7 @@ public sealed class NotificationApiTests(TestDatabase database) : IClassFixture<
         Assert.Equal(HttpStatusCode.NotFound, (await _ben.GetAsync($"/api/organizations/{Acme}/notifications/unread-count")).StatusCode);
     }
 
-    private async Task DeliverAsync()
-    {
-        while (await _factory.Services.GetRequiredService<NotificationPump>().RunOnceAsync(TestContext.Current.CancellationToken) > 0)
-        {
-        }
-    }
+    private Task DeliverAsync() => WorkFixtures.DrainAsync(_factory);
 
     private static async Task<JsonElement> ListAsync(ApiSession session, Guid org)
     {

@@ -10,7 +10,7 @@ import { NotificationList } from "./NotificationList";
 const acme: Organization = { id: "acme", name: "Acme", role: "member" };
 const fetchMock = vi.fn<typeof fetch>();
 
-function item(id: string, kind: string, readAt: string | null): NotificationItem {
+function item(id: string, kind: NotificationItem["kind"], readAt: string | null): NotificationItem {
   return {
     id,
     ticketId: `t-${id}`,

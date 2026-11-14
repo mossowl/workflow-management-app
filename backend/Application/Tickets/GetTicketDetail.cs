@@ -8,6 +8,19 @@ namespace WorkflowApp.Application.Tickets;
 /// <param name="FormerMember">True when the person no longer belongs to the ticket's organization (R13).</param>
 public sealed record PersonView(Guid UserId, string DisplayName, bool FormerMember);
 
+public static class People
+{
+    /// <summary>Names and current-membership flags for the given users, in one query.</summary>
+    public static Task<Dictionary<Guid, PersonView>> LoadAsync(
+        AppDbContext db, Guid orgId, IEnumerable<Guid> userIds, CancellationToken cancellationToken)
+    {
+        var ids = userIds.Distinct().ToList();
+        return db.Users.Where(u => ids.Contains(u.Id))
+            .Select(u => new PersonView(u.Id, u.DisplayName, !db.Memberships.Any(m => m.OrgId == orgId && m.UserId == u.Id)))
+            .ToDictionaryAsync(p => p.UserId, cancellationToken);
+    }
+}
+
 public sealed record CommentView(Guid Id, string Body, Guid AuthorId, DateTimeOffset CreatedAt);
 
 /// <param name="Subject">The person an assignment event is about: the new assignee, or the previous one.</param>
@@ -92,14 +105,8 @@ public sealed class GetTicketDetail(AppDbContext db)
         return (new Page<TimelineEntry>(items, next), people);
     }
 
-    /// <summary>Names and current-membership flags for the given users, in one query.</summary>
-    private Task<Dictionary<Guid, PersonView>> PeopleAsync(Guid orgId, IEnumerable<Guid> userIds, CancellationToken cancellationToken)
-    {
-        var ids = userIds.Distinct().ToList();
-        return db.Users.Where(u => ids.Contains(u.Id))
-            .Select(u => new PersonView(u.Id, u.DisplayName, !db.Memberships.Any(m => m.OrgId == orgId && m.UserId == u.Id)))
-            .ToDictionaryAsync(p => p.UserId, cancellationToken);
-    }
+    private Task<Dictionary<Guid, PersonView>> PeopleAsync(Guid orgId, IEnumerable<Guid> userIds, CancellationToken cancellationToken) =>
+        People.LoadAsync(db, orgId, userIds, cancellationToken);
 
     private static Guid? GuidProperty(JsonElement payload, string name) =>
         payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String

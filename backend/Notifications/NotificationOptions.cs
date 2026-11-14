@@ -5,6 +5,9 @@ public sealed class NotificationOptions
 {
     public const string SectionName = "Notifications";
 
+    /// <summary>The <see cref="FaultInjection"/> value that simulates a crash between the notification and completion.</summary>
+    public const string CrashAfterNotification = "crash-after-notification";
+
     /// <summary>Whether this process runs the background worker. Tests drive <see cref="NotificationPump"/> directly instead.</summary>
     public bool WorkerEnabled { get; set; } = true;
 
@@ -18,6 +21,6 @@ public sealed class NotificationOptions
 
     public TimeSpan MaxBackoff { get; set; } = TimeSpan.FromMinutes(5);
 
-    /// <summary>Test-only: <c>crash-after-notification</c> simulates a crash between the notification and completion.</summary>
+    /// <summary>Test-only: <see cref="CrashAfterNotification"/>, or null.</summary>
     public string? FaultInjection { get; set; }
 }

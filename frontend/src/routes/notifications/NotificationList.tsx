@@ -22,9 +22,10 @@ export function relativeTime(iso: string, now = Date.now()): string {
   return relative.format(seconds, "second");
 }
 
-function action(kind: string): string {
-  return kind === "assigned" ? "assigned you" : kind === "commented" ? "commented on" : kind;
-}
+const actions: Record<NotificationItem["kind"], string> = {
+  assigned: "assigned you",
+  commented: "commented on",
+};
 
 /**
  * The caller's notifications in this organization, newest first (R29). Opening one marks it read and goes to its
@@ -95,7 +96,7 @@ export function NotificationList() {
               <button type="button" className="notification" disabled={open.isPending} onClick={() => open.mutate(n)}>
                 {!n.readAt && <span className="unread-marker">Unread</span>}{" "}
                 <span>
-                  <strong>{n.actor.displayName}</strong> {action(n.kind)} <em>{n.ticketTitle}</em>
+                  <strong>{n.actor.displayName}</strong> {actions[n.kind]} <em>{n.ticketTitle}</em>
                 </span>{" "}
                 <time dateTime={n.createdAt}>{relativeTime(n.createdAt)}</time>
               </button>

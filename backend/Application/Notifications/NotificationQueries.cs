@@ -33,20 +33,13 @@ public sealed class NotificationQueries(AppDbContext db, TimeProvider clock)
             from n in query
             join e in db.ActivityEvents on new { n.OrgId, Id = n.EventId } equals new { e.OrgId, e.Id }
             join t in db.Tickets on new { n.OrgId, Id = n.TicketId } equals new { t.OrgId, t.Id }
-            join u in db.Users on e.ActorId equals u.Id
             orderby n.CreatedAt descending, n.Id descending
-            select new
-            {
-                n.Id,
-                n.TicketId,
-                t.Title,
-                e.Kind,
-                Actor = new PersonView(u.Id, u.DisplayName, !db.Memberships.Any(m => m.OrgId == orgId && m.UserId == u.Id)),
-                n.CreatedAt,
-                n.ReadAt,
-            }).Take(PageSize + 1).ToListAsync(cancellationToken);
+            select new { n.Id, n.TicketId, t.Title, e.Kind, e.ActorId, n.CreatedAt, n.ReadAt })
+            .Take(PageSize + 1).ToListAsync(cancellationToken);
 
-        var items = rows.Take(PageSize).Select(r => new NotificationView(r.Id, r.TicketId, r.Title, r.Kind, r.Actor, r.CreatedAt, r.ReadAt)).ToList();
+        var page = rows.Take(PageSize).ToList();
+        var actors = await People.LoadAsync(db, orgId, page.Select(r => r.ActorId), cancellationToken);
+        var items = page.Select(r => new NotificationView(r.Id, r.TicketId, r.Title, r.Kind, actors[r.ActorId], r.CreatedAt, r.ReadAt)).ToList();
         var next = rows.Count > PageSize ? Cursor.Encode(items[^1].CreatedAt, items[^1].Id, filterHash) : null;
         return CommandResult<Page<NotificationView>>.Ok(new Page<NotificationView>(items, next));
     }

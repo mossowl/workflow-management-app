@@ -124,6 +124,14 @@ Recorded here so the team-lead checkpoint can review them.
   count's announcement overwrote "All notifications marked as read.").
 - **"Mark all as read" sends the newest loaded notification as `upToId`**, so notifications that arrive while the
   list is open stay unread.
+- **Partial indexes keep the worker's claim small** although done rows are never purged: `(next_attempt_at, id)`
+  where pending and `(claimed_until)` where claimed. The claim SQL spells the states as literals so the planner can
+  match them. The reader's list and unread count have `(org_id, recipient_id, created_at DESC, id DESC)` and a
+  partial `(org_id, recipient_id)` where unread. EXPLAIN tests pin all four.
+- **The test reset locks `memberships` before deleting** (KTD6 order). Without it, a delivery in flight in the e2e
+  instances deadlocked with the reset (found by the browser suite).
+- **Operator commands reject a malformed `--id` or `--org`** (exit 2) instead of ignoring it, so a typo cannot widen
+  a replay to every failed row.
 
 ## Decisions made while implementing M3
 

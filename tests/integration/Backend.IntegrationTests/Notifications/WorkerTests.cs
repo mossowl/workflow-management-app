@@ -165,10 +165,5 @@ public sealed class WorkerTests(TestDatabase database) : IClassFixture<TestDatab
         }
     }
 
-    private async Task DrainAsync()
-    {
-        while (await Pump.RunOnceAsync(TestContext.Current.CancellationToken) > 0)
-        {
-        }
-    }
+    private Task DrainAsync() => WorkFixtures.DrainAsync(_factory);
 }
