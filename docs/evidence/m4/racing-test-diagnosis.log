@@ -1,0 +1,8 @@
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:17.31]     [Test Class Cleanup Failure (WorkflowApp.Backend.IntegrationTests.Notifications.WorkProductionTests)] Xunit.Sdk.TestPipelineException
+[xUnit.net 00:00:37.28]     WorkflowApp.Backend.IntegrationTests.Memberships.TicketLockOrderTests.Racing_removal_against_an_assignment_to_an_administrator_never_deadlocks [FAIL]
+  Failed WorkflowApp.Backend.IntegrationTests.Memberships.TicketLockOrderTests.Racing_removal_against_an_assignment_to_an_administrator_never_deadlocks [8 s]
+  Error Message:
+   expected 20 share-lock statements (a create and an assignment per round); share-lock statements 19; lock errors []
+  Stack Trace:
+--- End of stack trace from previous location ---

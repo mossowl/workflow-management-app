@@ -1,0 +1,80 @@
+ Container jh-workflow-management-app-db-1  Running
+ Container jh-workflow-management-app-migrate-1  Created
+ Container jh-workflow-management-app-app-e2e-1  Running
+ Container jh-workflow-management-app-app-short-session-1  Running
+ Container jh-workflow-management-app-db-1  Waiting
+ Container jh-workflow-management-app-db-1  Healthy
+ Container jh-workflow-management-app-migrate-1  Starting
+ Container jh-workflow-management-app-migrate-1  Started
+ Container jh-workflow-management-app-migrate-1  Waiting
+ Container jh-workflow-management-app-migrate-1  Waiting
+ Container jh-workflow-management-app-migrate-1  Exited
+ Container jh-workflow-management-app-migrate-1  Exited
+
+Running 64 tests using 1 worker
+
+[1/64] [desktop-1280] › ../accessibility/specs/axe.spec.ts:19:5 › sign-in, with and without an error
+[2/64] [desktop-1280] › ../accessibility/specs/axe.spec.ts:29:5 › organization picker
+[3/64] [desktop-1280] › ../accessibility/specs/axe.spec.ts:36:5 › ticket list empty and filled, ticket detail, and the create form with errors
+[4/64] [desktop-1280] › ../accessibility/specs/axe.spec.ts:58:5 › conflict panel
+[5/64] [desktop-1280] › ../accessibility/specs/axe.spec.ts:70:5 › members screen with the removal confirmation and the last-administrator error
+[6/64] [desktop-1280] › ../accessibility/specs/axe.spec.ts:86:5 › revoked-access notice
+[7/64] [desktop-1280] › ../accessibility/specs/axe.spec.ts:104:5 › the duplicate-create (idempotency mismatch) notice
+[8/64] [desktop-1280] › ../accessibility/specs/axe.spec.ts:127:5 › notifications empty, filled and failed to load
+[9/64] [desktop-1280] › ../accessibility/specs/axe.spec.ts:153:7 › against the short-session instance (20 s idle timeout) › the session-expired panel
+[10/64] [desktop-1280] › ../accessibility/specs/keyboard.spec.ts:21:5 › the full journey with the keyboard only, with visible focus at every step
+[11/64] [desktop-1280] › specs/conflict.spec.ts:8:5 › two editors from the same version: the second sees the conflict with the draft intact, reapplies, and saves
+[12/64] [desktop-1280] › specs/conflict.spec.ts:33:5 › saving unchanged values says No changes and keeps the version
+[13/64] [desktop-1280] › specs/filters.spec.ts:11:5 › filters and the cursor live in the URL; a ticket and back returns to the same filtered page
+[14/64] [desktop-1280] › specs/filters.spec.ts:45:5 › an empty organization and an empty filter result each say so
+[15/64] [desktop-1280] › specs/filters.spec.ts:54:5 › a direct link to a ticket works and its back link goes to the unfiltered list
+[16/64] [desktop-1280] › specs/journey.spec.ts:8:5 › create, assign, comment, progress, resolve, and the state persists across a reload
+[17/64] [desktop-1280] › specs/journey.spec.ts:57:5 › user text renders as text: a markup comment shows literally and runs nothing
+[18/64] [desktop-1280] › specs/members.spec.ts:8:5 › Ada removes Ben while he has Acme open; his next action clears Acme and explains why
+[19/64] [desktop-1280] › specs/members.spec.ts:38:5 › the only administrator removing herself sees an announced last-administrator error
+[20/64] [desktop-1280] › specs/members.spec.ts:51:5 › cancelling the confirmation removes nobody
+[21/64] [desktop-1280] › specs/members.spec.ts:64:5 › a member who is not an administrator sees no Remove control
+[22/64] [desktop-1280] › specs/notifications.spec.ts:8:5 › Ada assigns Ben; Ben sees the unread count, opens the notification and lands on the ticket
+[23/64] [desktop-1280] › specs/notifications.spec.ts:31:5 › mark all as read covers what was shown and is announced
+[24/64] [desktop-1280] › specs/retry.spec.ts:29:5 › a create whose response is lost is retried with the same key and makes exactly one ticket
+[25/64] [desktop-1280] › specs/retry.spec.ts:44:5 › after a lost response, editing the title before retrying shows the original and keeps the edit as a new draft
+[26/64] [desktop-1280] › specs/retry.spec.ts:65:7 › against the short-session instance (20 s idle timeout) › a session that expires mid-create: sign in again, resubmit, exactly one ticket
+[27/64] [desktop-1280] › specs/session.spec.ts:9:5 › Cy signs in, sees both organizations, picks Globex and lands on Globex
+[28/64] [desktop-1280] › specs/session.spec.ts:22:5 › a user with one organization goes straight to it, and sees no switcher
+[29/64] [desktop-1280] › specs/session.spec.ts:30:5 › Cy switches from Acme to Globex with the keyboard and sees only Globex data
+[30/64] [desktop-1280] › specs/session.spec.ts:49:5 › after signing out, another user signing in sees none of the previous user's data
+[31/64] [desktop-1280] › specs/session.spec.ts:68:5 › wrong credentials show an announced error
+[32/64] [desktop-1280] › specs/session.spec.ts:78:7 › against the short-session instance (20 s idle timeout) › an expired session shows sign-in-again on the next navigation and returns to the same URL
+[33/64] [mobile-375] › ../accessibility/specs/axe.spec.ts:19:5 › sign-in, with and without an error
+[34/64] [mobile-375] › ../accessibility/specs/axe.spec.ts:29:5 › organization picker
+[35/64] [mobile-375] › ../accessibility/specs/axe.spec.ts:36:5 › ticket list empty and filled, ticket detail, and the create form with errors
+[36/64] [mobile-375] › ../accessibility/specs/axe.spec.ts:58:5 › conflict panel
+[37/64] [mobile-375] › ../accessibility/specs/axe.spec.ts:70:5 › members screen with the removal confirmation and the last-administrator error
+[38/64] [mobile-375] › ../accessibility/specs/axe.spec.ts:86:5 › revoked-access notice
+[39/64] [mobile-375] › ../accessibility/specs/axe.spec.ts:104:5 › the duplicate-create (idempotency mismatch) notice
+[40/64] [mobile-375] › ../accessibility/specs/axe.spec.ts:127:5 › notifications empty, filled and failed to load
+[41/64] [mobile-375] › ../accessibility/specs/axe.spec.ts:153:7 › against the short-session instance (20 s idle timeout) › the session-expired panel
+[42/64] [mobile-375] › ../accessibility/specs/keyboard.spec.ts:21:5 › the full journey with the keyboard only, with visible focus at every step
+[43/64] [mobile-375] › specs/conflict.spec.ts:8:5 › two editors from the same version: the second sees the conflict with the draft intact, reapplies, and saves
+[44/64] [mobile-375] › specs/conflict.spec.ts:33:5 › saving unchanged values says No changes and keeps the version
+[45/64] [mobile-375] › specs/filters.spec.ts:11:5 › filters and the cursor live in the URL; a ticket and back returns to the same filtered page
+[46/64] [mobile-375] › specs/filters.spec.ts:45:5 › an empty organization and an empty filter result each say so
+[47/64] [mobile-375] › specs/filters.spec.ts:54:5 › a direct link to a ticket works and its back link goes to the unfiltered list
+[48/64] [mobile-375] › specs/journey.spec.ts:8:5 › create, assign, comment, progress, resolve, and the state persists across a reload
+[49/64] [mobile-375] › specs/journey.spec.ts:57:5 › user text renders as text: a markup comment shows literally and runs nothing
+[50/64] [mobile-375] › specs/members.spec.ts:8:5 › Ada removes Ben while he has Acme open; his next action clears Acme and explains why
+[51/64] [mobile-375] › specs/members.spec.ts:38:5 › the only administrator removing herself sees an announced last-administrator error
+[52/64] [mobile-375] › specs/members.spec.ts:51:5 › cancelling the confirmation removes nobody
+[53/64] [mobile-375] › specs/members.spec.ts:64:5 › a member who is not an administrator sees no Remove control
+[54/64] [mobile-375] › specs/notifications.spec.ts:8:5 › Ada assigns Ben; Ben sees the unread count, opens the notification and lands on the ticket
+[55/64] [mobile-375] › specs/notifications.spec.ts:31:5 › mark all as read covers what was shown and is announced
+[56/64] [mobile-375] › specs/retry.spec.ts:29:5 › a create whose response is lost is retried with the same key and makes exactly one ticket
+[57/64] [mobile-375] › specs/retry.spec.ts:44:5 › after a lost response, editing the title before retrying shows the original and keeps the edit as a new draft
+[58/64] [mobile-375] › specs/retry.spec.ts:65:7 › against the short-session instance (20 s idle timeout) › a session that expires mid-create: sign in again, resubmit, exactly one ticket
+[59/64] [mobile-375] › specs/session.spec.ts:9:5 › Cy signs in, sees both organizations, picks Globex and lands on Globex
+[60/64] [mobile-375] › specs/session.spec.ts:22:5 › a user with one organization goes straight to it, and sees no switcher
+[61/64] [mobile-375] › specs/session.spec.ts:30:5 › Cy switches from Acme to Globex with the keyboard and sees only Globex data
+[62/64] [mobile-375] › specs/session.spec.ts:49:5 › after signing out, another user signing in sees none of the previous user's data
+[63/64] [mobile-375] › specs/session.spec.ts:68:5 › wrong credentials show an announced error
+[64/64] [mobile-375] › specs/session.spec.ts:78:7 › against the short-session instance (20 s idle timeout) › an expired session shows sign-in-again on the next navigation and returns to the same URL
+  64 passed (4.2m)
