@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using WorkflowApp.Api.Diagnostics;
 using WorkflowApp.Api.Endpoints;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
+using WorkflowApp.Backend.IntegrationTests.Notifications;
 using static WorkflowApp.Backend.IntegrationTests.Infrastructure.SeedIds;
 
 namespace WorkflowApp.Backend.IntegrationTests.Diagnostics;
@@ -31,6 +32,29 @@ public sealed class TestResetEndpointTests(TestDatabase database) : IClassFixtur
         var response = await factory.CreateClient().PostAsync("/api/test/reset", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reset_waits_for_a_notification_delivery_in_flight_instead_of_deadlocking_with_it()
+    {
+        await using var factory = new AppFactory(database.AppConnectionString, ResetEnabled);
+        await factory.ResetAsync();
+        await WorkFixtures.InsertPendingWorkAsync(database, 1, Ben);
+        // A delivery, as WorkProcessor runs it: share-lock the recipient's membership, then insert the notification.
+        await using var delivery = await LockHolder.BeginAsync(database);
+        await delivery.ExecuteAsync($"SELECT 1 FROM memberships WHERE org_id = '{Acme}' AND user_id = '{Ben}' FOR SHARE");
+
+        var reset = factory.CreateClient().PostAsync("/api/test/reset", null, TestContext.Current.CancellationToken);
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        await delivery.ExecuteAsync("""
+            INSERT INTO notifications (id, org_id, recipient_id, event_id, ticket_id, created_at)
+            SELECT gen_random_uuid(), w.org_id, w.recipient_id, w.event_id, e.ticket_id, now()
+            FROM notification_work w JOIN activity_events e ON e.id = w.event_id
+            """);
+        await delivery.CommitAsync();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await reset).StatusCode);
+        Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM notifications"));
     }
 
     [Fact]

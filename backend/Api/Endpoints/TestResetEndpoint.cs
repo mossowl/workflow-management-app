@@ -27,6 +27,11 @@ public static class TestResetEndpoint
     // The key is an arbitrary constant reserved for this lock.
     private const string TakeResetLock = "SELECT pg_advisory_xact_lock(7234813960547132261)";
 
+    // Memberships first, as every transaction locks them (KTD6): a notification delivery in flight holds a share lock
+    // on them and then writes rows the reset deletes, so deleting first would deadlock with it. EXCLUSIVE waits for
+    // deliveries in flight to finish and holds new ones back until the reset commits.
+    private const string HoldBackDeliveries = "LOCK TABLE memberships IN EXCLUSIVE MODE";
+
     private static readonly string DeleteAll = string.Concat(DeletedTables.Select(table => $"DELETE FROM {table};"));
 
     public static void MapTestResetEndpoint(this IEndpointRouteBuilder api, IConfiguration configuration, IHostEnvironment environment)
@@ -42,6 +47,7 @@ public static class TestResetEndpoint
             // The seed's UserManager shares this scoped DbContext, so its writes join the transaction.
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             await db.Database.ExecuteSqlRawAsync(TakeResetLock, cancellationToken);
+            await db.Database.ExecuteSqlRawAsync(HoldBackDeliveries, cancellationToken);
             await db.Database.ExecuteSqlRawAsync(DeleteAll, cancellationToken);
             await seed.RunAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
