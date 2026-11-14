@@ -15,6 +15,8 @@ public sealed class AppFactory(
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting($"ConnectionStrings:{PersistenceSetup.ConnectionStringName}", connectionString);
+        // The notification worker runs only in tests that drive it explicitly (KTD16).
+        builder.UseSetting("Notifications:WorkerEnabled", "false");
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);

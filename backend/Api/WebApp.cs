@@ -4,6 +4,7 @@ using WorkflowApp.Api.Auth;
 using WorkflowApp.Api.Diagnostics;
 using WorkflowApp.Api.Endpoints;
 using WorkflowApp.Application;
+using WorkflowApp.Notifications;
 
 namespace WorkflowApp.Api;
 
@@ -16,6 +17,7 @@ public static class WebApp
         builder.Services.AddWorkflowCore(builder.Configuration);
         builder.Services.AddWorkflowAuth(builder.Configuration);
         builder.Services.AddWorkflowApplication();
+        builder.Services.AddWorkflowNotifications(builder.Configuration);
         builder.Services.ConfigureHttpJsonOptions(json =>
         {
             // Enums travel as their snake_case names, the same values the database stores ("in_progress", "admin").

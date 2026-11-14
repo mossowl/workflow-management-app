@@ -1,0 +1,125 @@
+using Microsoft.EntityFrameworkCore;
+using WorkflowApp.Persistence;
+using WorkflowApp.Persistence.Entities;
+
+namespace WorkflowApp.Api.Cli;
+
+/// <summary>
+/// <c>notifications list [--state S] [--org O]</c> and <c>notifications replay --id ID | --all-failed [--org O]</c>
+/// (KTD13, R24). Replay is the only way failed work runs again: it moves failed rows to pending with attempts reset
+/// and <c>last_error</c> kept. See docs/runbooks/notifications.md.
+/// </summary>
+public static class NotificationCommands
+{
+    // The app's 30 s statement bound (PersistenceSetup) is for requests; operator commands may touch many rows.
+    private const string OperatorStatementTimeout = "SET LOCAL statement_timeout = '10min'";
+
+    public static async Task<int> RunAsync(string[] args)
+    {
+        if (args.Length == 0 || args[0] is not ("list" or "replay"))
+        {
+            return Usage();
+        }
+        var options = ParseOptions(args[1..], out var configuration);
+        var builder = Host.CreateApplicationBuilder(configuration);
+        builder.Services.AddWorkflowCore(builder.Configuration);
+        using var host = builder.Build();
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync(OperatorStatementTimeout);
+
+        var exit = args[0] == "list" ? await ListAsync(db, options) : await ReplayAsync(db, options);
+        await transaction.CommitAsync();
+        return exit;
+    }
+
+    private static async Task<int> ListAsync(AppDbContext db, IReadOnlyDictionary<string, string?> options)
+    {
+        var query = db.NotificationWork.AsNoTracking();
+        if (options.TryGetValue("state", out var stateName))
+        {
+            if (!StoredEnum.TryParse<NotificationWorkState>(stateName, out var state))
+            {
+                return Usage();
+            }
+            query = query.Where(w => w.State == state);
+        }
+        if (OrgFilter(options) is { } orgId)
+        {
+            query = query.Where(w => w.OrgId == orgId);
+        }
+        var rows = await query.OrderBy(w => w.CreatedAt).ThenBy(w => w.Id).ToListAsync();
+
+        Console.WriteLine("id\tstate\tattempts\tnext_attempt_at\tcreated_at\torg_id\tevent_id\trecipient_id\tlast_error");
+        foreach (var w in rows)
+        {
+            Console.WriteLine($"{w.Id}\t{StoredEnum.Name(w.State)}\t{w.Attempts}\t{w.NextAttemptAt:O}\t{w.CreatedAt:O}\t{w.OrgId}\t{w.EventId}\t{w.RecipientId}\t{w.LastError}");
+        }
+        var oldestPending = rows.Where(w => w.State == NotificationWorkState.Pending).Select(w => (DateTimeOffset?)w.CreatedAt).Min();
+        Console.WriteLine($"{rows.Count} rows; oldest pending: {(oldestPending is { } at ? $"{(DateTimeOffset.UtcNow - at).TotalSeconds:F0} s ago" : "none")}");
+        return 0;
+    }
+
+    private static async Task<int> ReplayAsync(AppDbContext db, IReadOnlyDictionary<string, string?> options)
+    {
+        var failed = db.NotificationWork.Where(w => w.State == NotificationWorkState.Failed);
+        if (options.TryGetValue("id", out var idText) && Guid.TryParse(idText, out var id))
+        {
+            failed = failed.Where(w => w.Id == id);
+        }
+        else if (!options.ContainsKey("all-failed"))
+        {
+            return Usage();
+        }
+        if (OrgFilter(options) is { } orgId)
+        {
+            failed = failed.Where(w => w.OrgId == orgId);
+        }
+
+        var replayed = await failed.ExecuteUpdateAsync(set => set
+            .SetProperty(w => w.State, NotificationWorkState.Pending)
+            .SetProperty(w => w.Attempts, 0)
+            .SetProperty(w => w.NextAttemptAt, DateTimeOffset.UtcNow)
+            .SetProperty(w => w.ClaimToken, (Guid?)null)
+            .SetProperty(w => w.ClaimedUntil, (DateTimeOffset?)null)
+            .SetProperty(w => w.UpdatedAt, DateTimeOffset.UtcNow));
+        Console.WriteLine($"Replayed {replayed}");
+        // Replaying one specific row that is not failed is an operator mistake worth a non-zero exit.
+        return replayed == 0 && options.ContainsKey("id") ? 1 : 0;
+    }
+
+    private static Guid? OrgFilter(IReadOnlyDictionary<string, string?> options) =>
+        options.TryGetValue("org", out var org) && Guid.TryParse(org, out var orgId) ? orgId : null;
+
+    /// <summary>
+    /// Splits <c>--name value</c> and bare <c>--flag</c> options from <c>--Section:Key=value</c> configuration overrides,
+    /// which go to the host builder.
+    /// </summary>
+    private static Dictionary<string, string?> ParseOptions(string[] args, out string[] configuration)
+    {
+        var options = new Dictionary<string, string?>();
+        var config = new List<string>();
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (args[i].Contains('='))
+            {
+                config.Add(args[i]);
+            }
+            else if (args[i].StartsWith("--", StringComparison.Ordinal))
+            {
+                var hasValue = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal);
+                options[args[i][2..]] = hasValue ? args[++i] : null;
+            }
+        }
+        configuration = [.. config];
+        return options;
+    }
+
+    private static int Usage()
+    {
+        Console.Error.WriteLine("usage: notifications list [--state pending|claimed|done|skipped|failed] [--org ORG_ID]");
+        Console.Error.WriteLine("       notifications replay --id WORK_ID | --all-failed [--org ORG_ID]");
+        return 2;
+    }
+}

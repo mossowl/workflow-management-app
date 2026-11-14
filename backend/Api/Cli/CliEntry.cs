@@ -10,6 +10,7 @@ public static class CliEntry
     {
         ["healthcheck"] = HealthcheckCommand.RunAsync,
         ["seed"] = SeedCommand.RunAsync,
+        ["notifications"] = NotificationCommands.RunAsync,
     };
 
     public static bool IsCommand(string[] args) => args.Length > 0 && Commands.ContainsKey(args[0]);
