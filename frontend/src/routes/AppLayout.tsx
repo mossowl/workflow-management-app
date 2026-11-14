@@ -8,6 +8,7 @@ import type { Organization } from "../api/types";
 import { Notice } from "../components/Notice";
 import { draftStore } from "../drafts/draftStore";
 import { OrgSwitcher } from "../components/OrgSwitcher";
+import { UnreadBadge } from "../components/UnreadBadge";
 import { RetryableError } from "../components/RetryableError";
 
 /** The frame of every organization screen: always names the current organization (R20). */
@@ -47,6 +48,7 @@ export function AppLayout() {
             Tickets
           </NavLink>
           <NavLink to={`/orgs/${org.id}/members`}>Members</NavLink>
+          <UnreadBadge orgId={org.id} />
         </nav>
         <p className="signed-in-as">Signed in as {user?.displayName}</p>
         <button type="button" onClick={signOut}>

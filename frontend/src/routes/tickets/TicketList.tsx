@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, Outlet, useOutletContext, useParams, useSearchParams } from "react-router";
+import { Link, useOutlet, useOutletContext, useParams, useSearchParams } from "react-router";
 import { errorCodes, hasCode } from "../../api/errors";
 import { useMembers, useTickets } from "../../api/queries";
 import { statusLabels, type Member, type Organization, type TicketStatus } from "../../api/types";
@@ -25,6 +25,7 @@ export function listQuery(params: URLSearchParams): string {
 export function TicketList() {
   const org = useOutletContext<Organization>();
   const { ticketId } = useParams();
+  const detail = useOutlet(org);
   const [params, setParams] = useSearchParams();
   const query = listQuery(params);
   const tickets = useTickets(org.id, query);
@@ -62,7 +63,7 @@ export function TicketList() {
   };
 
   return (
-    <div className={ticketId ? "tickets-split has-detail" : "tickets-split"}>
+    <div className={detail ? "tickets-split has-detail" : "tickets-split"}>
       <section className="ticket-list-pane" aria-labelledby="tickets-heading">
         <div className="list-header">
           <h1 id="tickets-heading">{org.name} tickets</h1>
@@ -124,7 +125,7 @@ export function TicketList() {
           </nav>
         )}
       </section>
-      <Outlet context={org} />
+      {detail}
     </div>
   );
 }

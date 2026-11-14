@@ -99,6 +99,32 @@ Recorded here so the team-lead checkpoint can review them.
 - **Migrations history** is writable only by the migrator role (migration `RevokeAppWritesOnMigrationsHistory`).
 - **GSS encryption is disabled** for database connections; see `docs/decisions/0002-gss-encryption-disabled.md`.
 
+## Decisions made while implementing M4
+
+- **Recipients:** an assignment notifies the new assignee; a comment notifies the assignee and the creator. The actor
+  is never notified, and nobody is notified twice for one event. Creating a ticket with an assignee notifies them
+  (through its `assigned` event); unassignment and status changes notify nobody.
+- **Work rows are written in the mutation's transaction**, after the membership share lock, so a committed event
+  always has its work and a rolled-back one never does.
+- **The worker re-checks membership under the same share lock** (`MembershipLocks`, KTD6 order) before inserting.
+  A recipient who left the organization gets `skipped`, not a notification (R23).
+- **Delivery is exactly-once by construction:** the insert is `ON CONFLICT (event_id, recipient_id) DO NOTHING` and
+  completion is fenced by the claim token, so a crashed or late worker can repeat work without a second
+  notification. `scripts/crash-recovery.sh` checks this by killing the app mid-batch.
+- **States are `pending`, `claimed`, `done`, `skipped`, `failed`.** There is no `cancelled`. An expired claim at
+  the attempt limit (5) becomes `failed` at the next claim instead of being retried. Work rows are not purged.
+- **Operator replay runs in one transaction with `SET LOCAL statement_timeout = '10min'`**, so `--all-failed` is
+  not cut off by the 30-second default.
+- **Browser tests run the worker** in both e2e app instances against the shared database; `SKIP LOCKED` keeps them
+  from colliding. Integration tests disable it (`Notifications:WorkerEnabled=false`) and drive the pump directly.
+- **The notifications list opens beside the ticket list** (a child route of the list layout), like a ticket. The
+  list decides its split layout from whether a child route renders, not from the ticket parameter.
+- **The unread count refreshes on every navigation**; there is no push or polling (non-goal). Only a rise is
+  announced, since a fall follows the user's own action, which announces itself (found by the browser suite: the
+  count's announcement overwrote "All notifications marked as read.").
+- **"Mark all as read" sends the newest loaded notification as `upToId`**, so notifications that arrive while the
+  list is open stay unread.
+
 ## Decisions made while implementing M3
 
 - **Create with an assignee writes two events**, `created` then `assigned`. The assignment exists as its own event,

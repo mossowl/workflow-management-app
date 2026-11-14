@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using WorkflowApp.Application.Comments;
 using WorkflowApp.Application.Memberships;
+using WorkflowApp.Application.Notifications;
 using WorkflowApp.Application.Tickets;
 
 namespace WorkflowApp.Application;
@@ -14,5 +15,6 @@ public static class ApplicationSetup
         .AddScoped<UpdateTicket>()
         .AddScoped<ListTickets>()
         .AddScoped<GetTicketDetail>()
-        .AddScoped<AddComment>();
+        .AddScoped<AddComment>()
+        .AddScoped<NotificationQueries>();
 }

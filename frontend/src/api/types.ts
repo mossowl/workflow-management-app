@@ -78,3 +78,14 @@ export const nextStatus: Record<TicketStatus, { status: TicketStatus; action: st
   in_progress: { status: "resolved", action: "Resolve" },
   resolved: null,
 };
+
+export interface NotificationItem {
+  id: string;
+  ticketId: string;
+  ticketTitle: string;
+  /** The event that caused it: "assigned" or "commented". */
+  kind: string;
+  actor: Person;
+  createdAt: string;
+  readAt: string | null;
+}

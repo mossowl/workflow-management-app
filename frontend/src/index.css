@@ -222,3 +222,48 @@ fieldset.plain {
   margin: 0;
   min-width: 0;
 }
+
+.badge {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 0.3em;
+  padding: 0 0.35em;
+  border-radius: 0.7em;
+  background: #1a5fb4;
+  color: #fff;
+  font-size: 0.85em;
+  text-align: center;
+}
+
+.notification-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.notification-list li {
+  border-bottom: 1px solid #ddd;
+}
+
+button.notification {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0.6rem 0.25rem;
+  cursor: pointer;
+}
+
+.unread-marker {
+  font-size: 0.8em;
+  font-weight: bold;
+  border: 1px solid currentColor;
+  padding: 0 0.3em;
+}
+
+li.unread strong {
+  font-weight: bold;
+}

@@ -11,6 +11,8 @@ export const queryKeys = {
   ticketLists: (orgId: string) => ["org", orgId, "tickets"] as const,
   tickets: (orgId: string, query: string) => ["org", orgId, "tickets", query] as const,
   ticket: (orgId: string, ticketId: string) => ["org", orgId, "ticket", ticketId] as const,
+  notifications: (orgId: string) => ["org", orgId, "notifications"] as const,
+  unreadCount: (orgId: string) => ["org", orgId, "notifications", "unread-count"] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -74,5 +76,12 @@ export function useTicketDetail(orgId: string, ticketId: string) {
   return useQuery({
     queryKey: queryKeys.ticket(orgId, ticketId),
     queryFn: () => api<TicketDetail>(`/api/organizations/${orgId}/tickets/${encodeURIComponent(ticketId)}`),
+  });
+}
+
+export function useUnreadCount(orgId: string) {
+  return useQuery({
+    queryKey: queryKeys.unreadCount(orgId),
+    queryFn: () => api<{ count: number }>(`/api/organizations/${orgId}/notifications/unread-count`).then((r) => r.count),
   });
 }

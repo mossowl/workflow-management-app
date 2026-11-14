@@ -23,6 +23,10 @@ public sealed class CrossOrgTests(TestDatabase database) : IClassFixture<TestDat
         { "PATCH", $"/api/organizations/{{org}}/tickets/{Guid.Empty}" },
         { "GET", $"/api/organizations/{{org}}/tickets/{Guid.Empty}/timeline" },
         { "POST", $"/api/organizations/{{org}}/tickets/{Guid.Empty}/comments" },
+        { "GET", "/api/organizations/{org}/notifications" },
+        { "GET", "/api/organizations/{org}/notifications/unread-count" },
+        { "POST", $"/api/organizations/{{org}}/notifications/{Guid.Empty}/read" },
+        { "POST", "/api/organizations/{org}/notifications/read-all" },
     };
 
     public async ValueTask InitializeAsync() => await database.EnsureSeededAsync();

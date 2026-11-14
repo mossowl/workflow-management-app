@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { shortSessionURL } from "../../e2e/playwright.config";
-import { ACME, apiCreateTicket, main, resetData, signIn, signInAndWait, twoEditorsOnOneTicket } from "../../e2e/specs/helpers";
+import { ACME, apiComment, apiCreateTicket, BEN, expectUnread, main, notificationsLink, resetData, signIn, signInAndWait, twoEditorsOnOneTicket } from "../../e2e/specs/helpers";
 
 // WCAG 2.1 AA (KTD17). Runs in both Playwright projects, so every state is checked at 375px and 1280px.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -122,6 +122,29 @@ test("the duplicate-create (idempotency mismatch) notice", async ({ page }) => {
   await page.getByRole("button", { name: "Create ticket" }).click();
   await expect(main(page).getByRole("alert")).toContainText("This ticket was already created.");
   await expectNoViolations(page, "mismatch notice");
+});
+
+test("notifications empty, filled and failed to load", async ({ browser }) => {
+  const ben = await (await browser.newContext()).newPage();
+  await ben.goto("/");
+  await signInAndWait(ben, "ben");
+  await notificationsLink(ben).click();
+  await expect(main(ben).getByText("No notifications")).toBeVisible();
+  await expectNoViolations(ben, "notifications empty");
+
+  const ada = await (await browser.newContext()).newPage();
+  await ada.goto("/");
+  await signInAndWait(ada, "ada");
+  const ticket = await apiCreateTicket(ada, "Printer jammed", { assigneeId: BEN });
+  await apiComment(ada, ticket.id, "Looking into it.");
+  await expectUnread(ben, 2);
+  await expect(main(ben).getByRole("button", { name: /Ada commented on Printer jammed/ })).toBeVisible();
+  await expectNoViolations(ben, "notifications filled");
+
+  await ben.route("**/api/organizations/*/notifications", (route) => route.fulfill({ status: 503 }));
+  await ben.reload();
+  await expect(main(ben).getByRole("alert")).toBeVisible();
+  await expectNoViolations(ben, "notifications failed");
 });
 
 test.describe("against the short-session instance (20 s idle timeout)", () => {

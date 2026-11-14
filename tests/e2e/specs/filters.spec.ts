@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACME, apiCreateTicket, main, resetData, signIn, signInAndWait, ticketLink } from "./helpers";
+import { ACME, apiCreateTicket, BEN, main, resetData, signIn, signInAndWait, ticketLink } from "./helpers";
 
-const BEN = "0199a000-0000-7000-8000-000000000102";
 
 // The filter form, not the ticket detail's assignee picker, which shares the "Assignee" label at 1280px.
 const filters = (page: Page) => page.getByRole("main").getByRole("search", { name: "Filter tickets" });

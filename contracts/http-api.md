@@ -48,10 +48,10 @@ later than M1 is the agreed contract, not yet an implemented endpoint.
 | `GET /api/organizations/{org}/tickets/{id}/timeline` | Later timeline pages by cursor. | 200 page | M3 |
 | `PATCH /api/organizations/{org}/tickets/{id}` | Changed fields only (`title`, `description`, `assigneeId`, `status`) plus `expectedVersion`. Status moves only open → in_progress → resolved (422 `invalid_transition`). Assignee must be a current member (422 `assignee_not_member`). Equal values are a no-op: 200, version unchanged, no event. | 200 ticket | M3 |
 | `POST /api/organizations/{org}/tickets/{id}/comments` | `{ body }` plus `Idempotency-Key`. Allowed in every status. | 201 comment | M3 |
-| `GET /api/organizations/{org}/notifications` | The caller's own notifications in this organization, newest first, by cursor. | 200 page | M4 |
+| `GET /api/organizations/{org}/notifications` | The caller's own notifications in this organization, ordered `created_at DESC, id DESC`, 25 per page by `cursor`. Items: `{ id, ticketId, ticketTitle, kind, actor, createdAt, readAt }`, where `kind` is `assigned` or `commented`, `actor` is `{ userId, displayName, formerMember }`, and `readAt` is null while unread. | 200 page | M4 |
 | `GET /api/organizations/{org}/notifications/unread-count` | `{ count }` for this organization. | 200 | M4 |
-| `POST /api/organizations/{org}/notifications/{id}/read` | Idempotent; keeps the first `readAt`. | 204 | M4 |
-| `POST /api/organizations/{org}/notifications/read-all` | `{ upToId }`: marks read only notifications the user has seen. | 204 | M4 |
+| `POST /api/organizations/{org}/notifications/{id}/read` | Idempotent; keeps the first `readAt`. Another user's notification, or one from another organization, is 404 `not_found`. | 204 | M4 |
+| `POST /api/organizations/{org}/notifications/read-all` | `{ upToId }`, the newest notification the user has seen: marks read that one and every older one, so later arrivals stay unread. Missing `upToId` is 400 `validation_failed`; one that is not the caller's in this organization is 404 `not_found`. | 204 | M4 |
 
 ## Operator commands (not HTTP)
 

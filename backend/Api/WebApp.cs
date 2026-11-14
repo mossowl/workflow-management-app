@@ -66,6 +66,7 @@ public static class WebApp
         api.MapSessionEndpoints();
         var scoped = api.MapOrganizationEndpoints();
         scoped.MapTicketEndpoints();
+        scoped.MapNotificationEndpoints();
         // Test-only, and without anti-forgery: the browser-test runner resets data without a session.
         api.MapTestResetEndpoint(app.Configuration, app.Environment);
         return app;

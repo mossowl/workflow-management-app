@@ -24,6 +24,7 @@ export async function signInAndWait(page: Page, userName: string) {
 export const orgHeading = (page: Page, org: string) => page.getByRole("heading", { level: 1, name: `${org} tickets` });
 
 export const ACME = "0199a000-0000-7000-8000-000000000001";
+export const BEN = "0199a000-0000-7000-8000-000000000102";
 
 /** API calls from inside the signed-in browser context: same cookies, plus the anti-forgery header the SPA sends. */
 async function xsrf(page: Page): Promise<Record<string, string>> {
@@ -38,6 +39,29 @@ export async function apiCreateTicket(page: Page, title: string, extra: Record<s
   });
   expect(response.status()).toBe(201);
   return (await response.json()) as { id: string; version: number };
+}
+
+export async function apiComment(page: Page, ticketId: string, body: string, orgId = ACME) {
+  const response = await page.request.post(`/api/organizations/${orgId}/tickets/${ticketId}/comments`, {
+    data: { body },
+    headers: { ...(await xsrf(page)), "Idempotency-Key": crypto.randomUUID() },
+  });
+  expect(response.status()).toBe(201);
+}
+
+/** The header link to the notifications; its accessible name carries the unread count. */
+export const notificationsLink = (page: Page) => page.getByRole("banner").getByRole("link", { name: /^Notifications/ });
+
+/**
+ * Waits for the background worker to deliver: the count refreshes on navigation, so this reloads until it matches.
+ * `unread` 0 expects the bare name "Notifications".
+ */
+export async function expectUnread(page: Page, unread: number) {
+  const name = unread === 0 ? /^Notifications$/ : new RegExp(`^Notifications\\s*\\(${unread} unread\\)$`);
+  await expect(async () => {
+    await page.reload();
+    await expect(notificationsLink(page)).toHaveAccessibleName(name, { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 export async function apiTickets(page: Page, orgId = ACME): Promise<{ id: string; title: string; status: string }[]> {
