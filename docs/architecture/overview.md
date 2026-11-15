@@ -130,12 +130,15 @@ Recorded here so the team-lead checkpoint can review them.
   partial `(org_id, recipient_id)` where unread. EXPLAIN tests pin all four.
 - **The test reset locks `memberships` before deleting** (KTD6 order). Without it, a delivery in flight in the e2e
   instances deadlocked with the reset (found by the browser suite).
-- **Operator commands reject a malformed `--id` or `--org`, an unknown option, or a stray argument** (exit 2)
+- **Operator commands reject a malformed `--id` or `--org`, an unknown, repeated or stray argument, or a value on a
+  flag** (exit 2)
   instead of ignoring it, so a typo cannot widen a replay to every failed row. `--name=value` is an option; only a
   name with a colon (`--Section:Key=value`) is a configuration override.
-- **Each item renews its claim when its delivery starts**, fenced by the claim token. The batch shares one deadline,
-  and an item that waited behind the others could otherwise be taken over and burn an attempt without failing.
-  The renewal's row lock also hides the item from other workers' `SKIP LOCKED` claims while it is delivered.
+- **Each item renews its claim when its delivery starts**, fenced by the claim token, as its own statement before
+  the delivery transaction. The batch shares one deadline, and an item that waited behind the others could
+  otherwise be taken over and burn an attempt without failing. Renewing inside the transaction would hold the work
+  row's lock while waiting for the membership share lock, inverting the KTD6 order; the test reset (memberships
+  first, then the work rows) deadlocked with that order (found in review, covered by a test).
 - **A notification's `created_at` is `clock_timestamp()`**, the insert time rather than the delivery transaction's
   start, so a delivery that waited on a lock does not appear older than notifications delivered meanwhile.
 - **"Mark all as read" is enabled while the unread count is above zero**, even when every loaded row is read, since

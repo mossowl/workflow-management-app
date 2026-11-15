@@ -1,0 +1,7 @@
+An issue was encountered verifying workloads. For more information, run "dotnet workload update".
+No changes have been made to the model since the last migration.
+    0 Error(s)
+Passed!  - Failed:     0, Passed:    58, Skipped:     0, Total:    58, Duration: 873 ms - WorkflowApp.Backend.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:   196, Skipped:     0, Total:   196, Duration: 1 m 15 s - WorkflowApp.Backend.IntegrationTests.dll (net10.0)
+ Test Files  11 passed (11)
+      Tests  52 passed (52)

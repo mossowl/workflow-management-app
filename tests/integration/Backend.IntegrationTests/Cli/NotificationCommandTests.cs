@@ -112,6 +112,8 @@ public sealed class NotificationCommandTests(TestDatabase database) : IClassFixt
     [InlineData("--id", "not-an-id", "--all-failed")]
     [InlineData("--all-failed", "--orgs", "0199a000-0000-7000-8000-000000000002")]
     [InlineData("--all-failed", "0199a000-0000-7000-8000-000000000002")]
+    [InlineData("--all-failed", "--org", "0199a000-0000-7000-8000-000000000001", "--org", "0199a000-0000-7000-8000-000000000002")]
+    [InlineData("--all-failed=false")]
     public async Task A_mistyped_or_unknown_option_replays_nothing(params string[] filter)
     {
         await database.ExecuteAsync("UPDATE notification_work SET state = 'failed', attempts = 5");

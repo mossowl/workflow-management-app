@@ -45,10 +45,9 @@ public sealed class WorkProcessor(
 
     private async Task<ProcessOutcome> DeliverAsync(ClaimedWork work, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // The batch shares one claim deadline, and this item may have waited for the ones before it. Renew the claim
-        // (or find it taken over) before waiting on any lock; the row lock this takes also hides the row from other
-        // workers' SKIP LOCKED claims until this transaction ends.
+        // (or find it taken over) on its own, before the transaction: holding the work row's lock while waiting for
+        // the membership share lock would invert the KTD6 order (memberships first) and could deadlock.
         var renewed = await db.Database.ExecuteSqlAsync($"""
             UPDATE notification_work SET claimed_until = now() + {options.Value.ClaimDuration}
             WHERE id = {work.Id} AND claim_token = {work.ClaimToken}
@@ -57,6 +56,8 @@ public sealed class WorkProcessor(
         {
             return ProcessOutcome.LostClaim;
         }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var members = await MembershipLocks.ShareMembershipsAsync(db, work.OrgId, [work.RecipientId], cancellationToken);
         if (!members.Contains(work.RecipientId))
         {

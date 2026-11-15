@@ -140,7 +140,7 @@ public static class NotificationCommands
     /// <summary>
     /// Splits options (<c>--name value</c>, <c>--name=value</c>, bare <c>--flag</c>) from configuration overrides, which
     /// go to the host builder. Only <c>--Section:Key=value</c>, with a colon in the name, is configuration. Null when an
-    /// argument is not an option at all.
+    /// argument is not an option at all, an option is repeated, or a flag is given a value.
     /// </summary>
     private static Dictionary<string, string?>? ParseOptions(string[] args, out string[] configuration)
     {
@@ -158,6 +158,11 @@ public static class NotificationCommands
             if (name.Contains(':', StringComparison.Ordinal))
             {
                 config.Add(args[i]);
+            }
+            else if (options.ContainsKey(name) || (equals >= 0 && Flags.Contains(name)))
+            {
+                // A repeated option or a flag given a value is ambiguous; refuse rather than pick one.
+                return null;
             }
             else if (equals >= 0)
             {

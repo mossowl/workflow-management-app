@@ -1,10 +1,17 @@
+using System.Data.Common;
 using System.Net;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
 using WorkflowApp.Api.Diagnostics;
 using WorkflowApp.Api.Endpoints;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
 using WorkflowApp.Backend.IntegrationTests.Notifications;
+using WorkflowApp.Notifications;
+using WorkflowApp.Persistence;
 using static WorkflowApp.Backend.IntegrationTests.Infrastructure.SeedIds;
 
 namespace WorkflowApp.Backend.IntegrationTests.Diagnostics;
@@ -40,7 +47,9 @@ public sealed class TestResetEndpointTests(TestDatabase database) : IClassFixtur
         await using var factory = new AppFactory(database.AppConnectionString, ResetEnabled);
         await factory.ResetAsync();
         await WorkFixtures.InsertPendingWorkAsync(database, 1, Ben);
-        // A delivery, as WorkProcessor runs it: share-lock the recipient's membership, then insert the notification.
+        // A delivery, as WorkProcessor runs it: renew the claim on its own, then share-lock the recipient's membership
+        // and insert the notification.
+        await database.ExecuteAsync("UPDATE notification_work SET claimed_until = now() + interval '1 minute'");
         await using var delivery = await LockHolder.BeginAsync(database);
         await delivery.ExecuteAsync($"SELECT 1 FROM memberships WHERE org_id = '{Acme}' AND user_id = '{Ben}' FOR SHARE");
 
@@ -55,6 +64,65 @@ public sealed class TestResetEndpointTests(TestDatabase database) : IClassFixtur
 
         Assert.Equal(HttpStatusCode.NoContent, (await reset).StatusCode);
         Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM notifications"));
+    }
+
+    [Fact]
+    public async Task Reset_racing_the_real_worker_between_its_claim_renewal_and_its_membership_lock_does_not_deadlock()
+    {
+        // The reset takes the memberships lock in the gap after the worker renewed its claim, then deletes the work row.
+        var gate = new MembershipShareGate();
+        var logs = new CapturingLoggerProvider();
+        await using var factory = new AppFactory(database.AppConnectionString, ResetEnabled, builder =>
+        {
+            builder.ConfigureTestServices(services => services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(gate)));
+            builder.ConfigureLogging(logging => logging.AddProvider(logs));
+        });
+        await factory.ResetAsync();
+        await WorkFixtures.InsertPendingWorkAsync(database, 1, Ben);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var work = Assert.Single(await scope.ServiceProvider.GetRequiredService<WorkClaimer>().ClaimAsync(TestContext.Current.CancellationToken));
+
+        gate.Close();
+        var delivery = scope.ServiceProvider.GetRequiredService<WorkProcessor>().ProcessAsync(work, TestContext.Current.CancellationToken);
+        await gate.Reached.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        var reset = factory.CreateClient().PostAsync("/api/test/reset", null, TestContext.Current.CancellationToken);
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        gate.Open();
+        var resetStatus = (await reset).StatusCode;
+        var outcome = await Record.ExceptionAsync(() => delivery);
+
+        var deadlocks = logs.Entries.Where(entry => entry.Exception?.ToString().Contains("40P01", StringComparison.Ordinal) == true).ToList();
+        Assert.True(deadlocks.Count == 0, $"deadlock: {deadlocks.FirstOrDefault()?.Exception?.Message}");
+        Assert.Equal(HttpStatusCode.NoContent, resetStatus);
+        Assert.Null(outcome);
+        Assert.Equal(ProcessOutcome.LostClaim, await delivery); // the reset deleted its row
+        Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM notifications"));
+    }
+
+    /// <summary>Holds the worker's membership share-lock statement until opened.</summary>
+    private sealed class MembershipShareGate : DbCommandInterceptor
+    {
+        private readonly TaskCompletionSource _open = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private bool _closed;
+
+        public Task Reached => _reached.Task;
+
+        public void Close() => _closed = true;
+
+        public void Open() => _open.TrySetResult();
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (_closed && command.CommandText.Contains("FROM memberships", StringComparison.Ordinal)
+                && command.CommandText.Contains("FOR SHARE", StringComparison.Ordinal))
+            {
+                _reached.TrySetResult();
+                await _open.Task.WaitAsync(cancellationToken);
+            }
+            return result;
+        }
     }
 
     [Fact]

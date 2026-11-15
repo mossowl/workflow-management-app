@@ -77,10 +77,30 @@ public sealed class TestDatabase : IAsyncLifetime
             return rows;
         });
 
+    /// <summary>
+    /// Drops the database. A connection can still be arriving while FORCE terminates the others (seen once as an
+    /// unexplained class-cleanup failure), so the drop is retried, and a final failure names the database error.
+    /// </summary>
     public async ValueTask DisposeAsync()
     {
         NpgsqlConnection.ClearAllPools();
-        await ExecuteAdminAsync($"DROP DATABASE IF EXISTS \"{Name}\" WITH (FORCE)");
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await ExecuteAdminAsync($"DROP DATABASE IF EXISTS \"{Name}\" WITH (FORCE)");
+                return;
+            }
+            catch (PostgresException exception) when (attempt < 3)
+            {
+                Console.Error.WriteLine($"Dropping {Name} failed ({exception.SqlState} {exception.MessageText}); retrying.");
+                await Task.Delay(500);
+            }
+            catch (PostgresException exception)
+            {
+                throw new InvalidOperationException($"Dropping {Name} failed: {exception.SqlState} {exception.MessageText}", exception);
+            }
+        }
     }
 
     private static Task<int> ExecuteAdminAsync(string sql) => RunAsync(AdminConnection, sql, command => command.ExecuteNonQueryAsync());
