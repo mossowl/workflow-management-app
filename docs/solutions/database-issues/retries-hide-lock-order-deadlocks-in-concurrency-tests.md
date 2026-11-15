@@ -1,6 +1,7 @@
 ---
 title: Concurrency tests that accept either outcome cannot catch a lock-order deadlock the retry hides
 date: 2026-10-12
+last_updated: 2026-10-12
 category: database-issues
 module: memberships and ticket handlers
 problem_type: database_issue
@@ -41,7 +42,11 @@ The concurrency tests did not catch it. They raced the two requests and accepted
    - Fire the request and assert it is still blocked after a fixed delay.
    - Then make the holder take its next lock under `SET LOCAL lock_timeout`. If the request already holds that row, the holder fails with `55P03` instead of hanging.
    - Commit or roll back and assert the response.
-3. **Count attempts, not failures.** `DatabaseCommandCounter` counts membership `FOR SHARE` statements in `ReaderExecutingAsync`. Each handler attempt sends exactly one, so `count == requests` proves no request was retried after a deadlock. Keep the racing test too, but assert the count.
+3. **Count attempts, not failures, per outcome.** `DatabaseCommandCounter` counts membership `FOR SHARE` statements in `ReaderExecutingAsync`. Each handler attempt sends exactly one, so a second statement for a request is a hidden retry.
+   - Not every request reaches the handler. When the removal commits first, the organization filter answers 404 before the handler runs, and the request sends no share lock.
+   - So assert the count per round against that round's outcome: a 200 must have sent exactly 1, and a 404 at most 1. A fixed total such as "20 statements for 20 requests" fails whenever a 404 skips the handler.
+   - That fixed total made the M4 run flaky. The cause was the assertion, not a retry (`TicketLockOrderTests.Racing_removal_against_an_assignment_to_an_administrator_never_deadlocks`).
+4. **Make concurrency assertions self-diagnosing.** On failure, print the round, both status codes and bodies, the round's statement count, and every lock-related `PostgresException` (the test collects `40P01`, `55P03` and `57014`) the app logged, retried ones included. A flake then explains itself on its first occurrence instead of needing a reproduction.
 
 ## Why This Works
 
@@ -50,6 +55,7 @@ A deadlock needs two transactions to acquire overlapping rows in opposite orders
 ## Prevention
 
 - Any new code that locks memberships, such as the M4 notification worker's recipient recheck (KTD12), goes through `MembershipLocks`. One row is safe on its own; two or more rows in one transaction must use the shared order.
+- Code that deletes or rewrites rows a membership-locking transaction later writes against needs the same discipline, test-only code included. In M4, the e2e test reset deleted tables while a notification delivery held a membership `FOR SHARE` and then inserted rows referencing the deleted ones. The result was `40P01` and a 500 from the reset. The fix takes `LOCK TABLE memberships IN EXCLUSIVE MODE` before deleting, which waits for in-flight deliveries and holds new ones back (`backend/Api/Endpoints/TestResetEndpoint.cs`). An earlier green browser run had passed only because no delivery happened to overlap a reset. A green run is not evidence that a lock path is safe; an interleaving test is.
 - For each new lock path, write a `LockHolder` test for the interleaving with removal. Any racing test must also assert the attempt count.
 - Before trusting a concurrency test, run a mutation check: restore the wrong order and confirm the test fails.
 
