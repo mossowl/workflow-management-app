@@ -134,6 +134,30 @@ public sealed class SessionTests(TestDatabase database) : IClassFixture<TestData
         Assert.Contains("secure", SetCookie(token, AntiforgeryFilter.TokenCookieName), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("true", HttpStatusCode.NoContent)]
+    [InlineData("false", HttpStatusCode.InternalServerError)]
+    public async Task Behind_a_TLS_proxy_the_forwarded_scheme_counts_only_when_the_proxy_is_trusted(string trusted, HttpStatusCode expected)
+    {
+        // The deployment terminates TLS in a proxy and talks plain HTTP to the app (docs/runbooks/deploy.md). With the
+        // deployed cookie policy, issuing a token needs the request to count as HTTPS.
+        await using var factory = new AppFactory(database.AppConnectionString, new Dictionary<string, string?>
+        {
+            ["Session:CookieSecurePolicy"] = "Always",
+            ["Proxy:TrustForwardedHeaders"] = trusted,
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/session/antiforgery");
+        request.Headers.Add("X-Forwarded-Proto", "https");
+
+        var response = await factory.CreateClient(new() { BaseAddress = new Uri("http://localhost") }).SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.NoContent)
+        {
+            Assert.Contains("secure", SetCookie(response, AntiforgeryFilter.TokenCookieName), StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     private static string SetCookie(HttpResponseMessage response, string name) =>
         Assert.Single(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith($"{name}=", StringComparison.Ordinal));
 

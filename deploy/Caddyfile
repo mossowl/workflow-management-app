@@ -1,0 +1,12 @@
+# TLS in front of the app (docs/runbooks/deploy.md). Caddy's internal CA issues the certificate for the loopback
+# names; clients that verify it read the root from the proxy (deploy/smoke.sh does).
+{
+	admin off
+	skip_install_trust
+	default_sni localhost
+}
+
+localhost:8443, 127.0.0.1:8443 {
+	tls internal
+	reverse_proxy app:8080
+}

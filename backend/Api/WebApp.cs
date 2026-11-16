@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.HttpOverrides;
 using System.Text.Json.Serialization;
 using WorkflowApp.Api.Auth;
 using WorkflowApp.Api.Diagnostics;
@@ -26,10 +27,21 @@ public static class WebApp
         });
         builder.Services.AddWorkflowProblemDetails();
         builder.Services.AddWorkflowHealthChecks();
+        builder.Services.AddQueryCounting(builder.Configuration);
 
         var app = builder.Build();
 
+        if (app.Configuration.GetValue<bool>("Proxy:TrustForwardedHeaders"))
+        {
+            // Deployment terminates TLS in a proxy that alone can reach the app (deploy/compose.deploy.yaml), so the
+            // scheme it forwards is trusted from any address; Secure cookies and anti-forgery then see HTTPS.
+            var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+            forwarded.KnownIPNetworks.Clear();
+            forwarded.KnownProxies.Clear();
+            app.UseForwardedHeaders(forwarded);
+        }
         app.UseRequestId();
+        app.UseQueryCounting();
         app.UseExceptionHandler(new ExceptionHandlerOptions
         {
             StatusCodeSelector = exception => exception is TransientDatabaseException

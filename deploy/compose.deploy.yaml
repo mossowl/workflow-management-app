@@ -1,0 +1,107 @@
+# Local deployment of the versioned image (U16, R27). Run from the repo root:
+#   WMA_TAG=<version>-<sha> docker compose -f deploy/compose.deploy.yaml --env-file deploy/.env up -d --wait
+# The app is reachable only through the TLS proxy, published on 127.0.0.1. See docs/runbooks/deploy.md. The project name is overridden with -p for the restore check (jh-wma-restore) and
+# the performance run (jh-wma-perf), so each gets its own network and database volume.
+name: jh-wma-deploy
+
+x-labels: &labels
+  jobs.team: jh
+  jobs.repo: workflow-management-app
+
+x-host-user: &host-user "${UID:-1000}:${GID:-1000}"
+
+services:
+  db:
+    image: postgres:18.6-bookworm@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c
+    labels: *labels
+    user: *host-user
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set in deploy/.env}"
+      MIGRATOR_DB_PASSWORD: "${MIGRATOR_DB_PASSWORD:?set in deploy/.env}"
+      APP_DB_PASSWORD: "${APP_DB_PASSWORD:?set in deploy/.env}"
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ../db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "workflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    cpus: "0.5"
+    mem_limit: 768m
+
+  # Migration is its own step (KTD14): the app starts only after it exits 0.
+  migrate:
+    image: workflow-management-app-migrator:${WMA_TAG:?set WMA_TAG to the versioned image tag}
+    labels: *labels
+    user: *host-user
+    command: ["--connection", "Host=db;Port=5432;Database=workflow;Username=wma_migrator;Password=${MIGRATOR_DB_PASSWORD}"]
+    environment:
+      PGGSSENCMODE: disable
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    cpus: "0.5"
+    mem_limit: 512m
+
+  app:
+    image: workflow-management-app:${WMA_TAG:?set WMA_TAG to the versioned image tag}
+    labels: *labels
+    user: *host-user
+    # Configuration stays outside the image (R25). Session and anti-forgery cookies keep the default
+    # CookieSecurePolicy, Always; the proxy terminates TLS and is the only client, so its X-Forwarded-Proto is trusted.
+    # No published port: everything goes through the proxy.
+    environment:
+      ConnectionStrings__Workflow: "Host=db;Port=5432;Database=workflow;Username=wma_app;Password=${APP_DB_PASSWORD}"
+      Proxy__TrustForwardedHeaders: "true"
+      Diagnostics__QueryCount: "${WMA_QUERY_COUNT:-false}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    cpus: "1"
+    mem_limit: 1g
+
+  proxy:
+    image: caddy:2.11.3-alpine@sha256:86deaf5e3d3408a6ccec08fbb79989783dd26e206ae10bcf78a801dc8c9ab794
+    labels: *labels
+    user: *host-user
+    # The image's /data and /config are root-owned; as the host user Caddy keeps its CA and state under /tmp, so a
+    # recreated proxy issues a new local CA (clients read it again).
+    environment:
+      XDG_DATA_HOME: /tmp/caddy/data
+      XDG_CONFIG_HOME: /tmp/caddy/config
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:${WMA_PORT:-8443}:8443"
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+    cpus: "0.5"
+    mem_limit: 256m
+
+  # Performance profile (U17): k6 on the deployment's network, through the proxy like any client. It skips TLS
+  # verification of the local CA: it measures latency, not trust.
+  k6:
+    image: grafana/k6:2.0.0@sha256:a33a0cfdc4d2483d6b7a3a22e726a499ff2831a671a49239104cd34a9937523c
+    profiles: [perf]
+    labels: *labels
+    user: *host-user
+    working_dir: /perf
+    volumes:
+      - ../performance:/perf
+    environment:
+      BASE_URL: https://proxy:8443
+    cpus: "1"
+    mem_limit: 1g
+
+volumes:
+  db-data:
+    labels: *labels
+
+networks:
+  default:
+    labels: *labels
