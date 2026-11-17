@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# The local CI pipeline (U15, R28, KTD18). Run on the host from a clean checkout:
+#   scripts/ci.sh
+# Steps, in order: build images, restore, lint and typecheck, unit tests (backend and Vitest), integration tests,
+# migration checks, the versioned runtime image, browser and accessibility tests, crash recovery, and a smoke test
+# against a fresh deployment of the versioned image. Each step's output goes to $CI_LOG_DIR/<nn>-<step>.log
+# (default docs/evidence/m5/ci); the run stops at the first failing step.
+#
+# It runs as its own compose projects (jh-wma-ci, jh-wma-ci-deploy) with fresh volumes, so it neither reuses nor
+# disturbs the development stack, and removes them when it ends (CI_KEEP=1 keeps them for debugging). The versioned
+# images workflow-management-app[-migrator]:<VERSION>-<short sha> are kept.
+# Needs only Docker and git on the host. .github/workflows/ci.yml runs this script; it is committed, never executed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+LOG_DIR="${CI_LOG_DIR:-docs/evidence/m5/ci}"
+export COMPOSE_PROJECT_NAME=jh-wma-ci
+DEPLOY_PROJECT=jh-wma-ci-deploy
+export APP_PORT=8281          # the ci project's own app port, clear of the development stack's 8280
+DEPLOY_PORT=8445
+
+log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
+die() { log "$*" >&2; exit 1; }
+
+# A version tag must name a commit: refuse uncommitted changes.
+[ -z "$(git status --porcelain)" ] || die "the working tree has uncommitted changes; commit or stash them first"
+VERSION="$(tr -d '[:space:]' < VERSION)"
+SHA="$(git rev-parse --short=12 HEAD)"
+TAG="$VERSION-$SHA"
+
+# One driver per shared stack (docs/solutions/workflow-issues/one-playwright-runner-at-a-time-on-the-shared-e2e-database.md).
+if docker ps -q --filter label=jobs.team=jh --filter label=com.docker.compose.service=e2e | grep -q .; then
+  die "another JH e2e run is active; aborting"
+fi
+if docker ps -q --filter label=jobs.team=jh --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" | grep -q .; then
+  die "another CI run ($COMPOSE_PROJECT_NAME) is active; aborting"
+fi
+
+# A clean clone has no credentials: generate throwaway ones (git-ignored, owner-only).
+new_env() {
+  local file=$1 port_line=$2
+  [ -f "$file" ] && return
+  (umask 077; {
+    echo "POSTGRES_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    echo "MIGRATOR_DB_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    echo "APP_DB_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    echo "$port_line"
+  } > "$file")
+  log "generated $file with throwaway credentials"
+}
+new_env .env "APP_PORT=$APP_PORT"
+new_env deploy/.env "WMA_PORT=$DEPLOY_PORT"
+
+deploy() { WMA_TAG="$TAG" WMA_PORT="$DEPLOY_PORT" docker compose -p "$DEPLOY_PROJECT" -f deploy/compose.deploy.yaml --env-file deploy/.env "$@"; }
+cleanup() {
+  local status=$?
+  if [ "${CI_KEEP:-0}" != 1 ]; then
+    docker compose --profile e2e down -v >/dev/null 2>&1 || true
+    deploy down -v >/dev/null 2>&1 || true
+  fi
+  [ $status -eq 0 ] || log "CI FAILED (status $status); logs in $LOG_DIR"
+}
+trap cleanup EXIT
+
+mkdir -p "$LOG_DIR"
+rm -f "$LOG_DIR"/*.log
+SUMMARY="$LOG_DIR/summary.txt"
+{
+  echo "commit: $(git rev-parse HEAD)"
+  echo "tag: $TAG"
+  echo "started: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "host: $(uname -sr), $(nproc) CPUs; $(docker --version); $(docker compose version)"
+} > "$SUMMARY"
+
+n=0
+step() {
+  local name=$1; shift
+  n=$((n + 1))
+  local file
+  file="$LOG_DIR/$(printf '%02d' $n)-$name.log"
+  local started=$SECONDS
+  log "step $n: $name"
+  if "$@" > "$file" 2>&1; then
+    echo "step $(printf '%02d' $n) $name: passed in $((SECONDS - started)) s" >> "$SUMMARY"
+  else
+    echo "step $(printf '%02d' $n) $name: FAILED after $((SECONDS - started)) s (see $file)" >> "$SUMMARY"
+    tail -n 30 "$file" >&2
+    die "step $name failed"
+  fi
+}
+
+dev() { docker compose run --rm -T dev bash -c "$1"; }
+
+build_images() { docker compose build dev migrate app; }
+restore() { dev 'dotnet restore WorkflowApp.sln --locked-mode && npm --prefix frontend ci --no-audit --no-fund'; }
+lint_typecheck() { dev 'npm --prefix frontend run lint && npm --prefix frontend run typecheck && dotnet build WorkflowApp.sln -warnaserror --no-restore'; }
+unit_tests() { dev 'dotnet test tests/unit/Backend.UnitTests --no-restore && npm --prefix frontend run test -- --run'; }
+integration_tests() { docker compose up -d --wait db && dev 'dotnet test tests/integration/Backend.IntegrationTests --no-restore'; }
+migration_checks() {
+  # The prior-schema round trip (M2Baseline to head) runs in the integration step (Migrations/PriorSchemaTests).
+  dev 'dotnet tool restore && dotnet ef migrations has-pending-model-changes --project backend/Persistence'
+}
+versioned_image() {
+  docker tag jh-workflow-management-app:local "workflow-management-app:$TAG"
+  docker tag jh-workflow-management-app-migrator:local "workflow-management-app-migrator:$TAG"
+  docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}' | grep -E "^workflow-management-app(-migrator)?:$TAG "
+}
+browser_tests() {
+  if docker ps -q --filter label=jobs.team=jh --filter label=com.docker.compose.service=e2e | grep -q .; then
+    echo "another JH e2e run is active"; return 1
+  fi
+  rm -rf tests/e2e/test-results
+  docker compose --profile e2e up -d --wait app-e2e app-short-session
+  docker compose --profile e2e run --rm -T e2e
+  docker compose --profile e2e stop app-e2e app-short-session
+}
+crash_recovery() { scripts/crash-recovery.sh; }
+smoke_fresh_deployment() {
+  deploy down -v
+  deploy up -d --wait
+  deploy run --rm -T app seed
+  deploy/smoke.sh "https://127.0.0.1:$DEPLOY_PORT"
+  deploy down -v
+}
+
+step build-images build_images
+step restore restore
+step lint-typecheck lint_typecheck
+step unit-tests unit_tests
+step integration-tests integration_tests
+step migration-checks migration_checks
+step versioned-image versioned_image
+step browser-and-accessibility browser_tests
+step crash-recovery crash_recovery
+step smoke-fresh-deployment smoke_fresh_deployment
+
+{
+  echo "finished: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}' | grep -E "^workflow-management-app(-migrator)?:$TAG "
+  echo "result: PASS"
+} >> "$SUMMARY"
+log "CI PASS: workflow-management-app:$TAG"
