@@ -25,6 +25,6 @@ CA="$(docker exec "$PROXY" cat /tmp/caddy/data/caddy/pki/authorities/local/root.
 
 NODE_IMAGE="node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20"
 exec docker run --rm --network "container:$PROXY" --user "$(id -u):$(id -g)" \
-  --label jobs.team=jh --label jobs.repo=workflow-management-app --cpus 0.5 --memory 256m \
+  --label jobs.team=jh --label jobs.repo=workflow-management-app --cpus 0.5 --memory 256m --memory-swap 256m \
   -e SMOKE_CA="$CA" -v "$PWD/deploy/smoke.mjs:/smoke/smoke.mjs:ro" \
   "$NODE_IMAGE" node /smoke/smoke.mjs

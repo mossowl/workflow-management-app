@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { apiTickets, main, resetData, signIn } from "./helpers";
+import { apiTickets, main, newContext, resetData, signIn } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
   await resetData(request);
 });
 
 test("create, assign, comment, progress, resolve, and the state persists across a reload", async ({ browser }) => {
-  const adaContext = await browser.newContext();
+  const adaContext = await newContext(browser);
   const ada = await adaContext.newPage();
   await ada.goto("/");
   await signIn(ada, "ada");
@@ -26,7 +26,7 @@ test("create, assign, comment, progress, resolve, and the state persists across 
   await expect(detail.locator(".comment-body")).toHaveText("Ben, can you take a look?");
   await expect(detail.getByLabel("Add a comment")).toHaveValue("");
 
-  const benContext = await browser.newContext();
+  const benContext = await newContext(browser);
   const ben = await benContext.newPage();
   await ben.goto(ada.url());
   await signIn(ben, "ben");

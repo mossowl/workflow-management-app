@@ -10,6 +10,9 @@ x-labels: &labels
 
 x-host-user: &host-user "${UID:-1000}:${GID:-1000}"
 
+# Every service sets cpus, mem_limit and memswap_limit equal to mem_limit: with mem_limit alone Docker allows twice
+# the memory as swap, so a service could exceed its cap unnoticed. scripts/check-compose.sh enforces this.
+
 services:
   db:
     image: postgres:18.6-bookworm@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c
@@ -29,6 +32,7 @@ services:
       retries: 20
     cpus: "0.5"
     mem_limit: 768m
+    memswap_limit: 768m
 
   # Migration is its own step (KTD14): the app starts only after it exits 0.
   migrate:
@@ -44,6 +48,7 @@ services:
     restart: "no"
     cpus: "0.5"
     mem_limit: 512m
+    memswap_limit: 512m
 
   app:
     image: workflow-management-app:${WMA_TAG:?set WMA_TAG to the versioned image tag}
@@ -62,6 +67,7 @@ services:
     restart: unless-stopped
     cpus: "1"
     mem_limit: 1g
+    memswap_limit: 1g
 
   proxy:
     image: caddy:2.11.3-alpine@sha256:86deaf5e3d3408a6ccec08fbb79989783dd26e206ae10bcf78a801dc8c9ab794
@@ -82,6 +88,7 @@ services:
     restart: unless-stopped
     cpus: "0.5"
     mem_limit: 256m
+    memswap_limit: 256m
 
   # Performance profile (U17): k6 on the deployment's network, through the proxy like any client. It skips TLS
   # verification of the local CA: it measures latency, not trust.
@@ -97,6 +104,7 @@ services:
       BASE_URL: https://proxy:8443
     cpus: "1"
     mem_limit: 1g
+    memswap_limit: 1g
 
 volumes:
   db-data:

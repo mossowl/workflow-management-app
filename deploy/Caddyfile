@@ -6,7 +6,8 @@
 	default_sni localhost
 }
 
-localhost:8443, 127.0.0.1:8443 {
+# "proxy" is the service name that clients on the deployment network use (the k6 performance run).
+localhost:8443, 127.0.0.1:8443, proxy:8443 {
 	tls internal
 	reverse_proxy app:8080
 }

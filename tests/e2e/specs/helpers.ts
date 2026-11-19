@@ -89,3 +89,12 @@ export async function twoEditorsOnOneTicket(browser: Browser, first: string, sec
 }
 
 export const ticketLink = (page: Page, title: string) => main(page).getByRole("link", { name: title, exact: true });
+
+/**
+ * A new browser context for a second (or first) user. Contexts made by hand are outside the `video` option, so the
+ * recorded demo (playwright.demo.config.ts) turns recording on through DEMO_VIDEO_DIR.
+ */
+export function newContext(browser: Browser) {
+  const dir = process.env.DEMO_VIDEO_DIR;
+  return browser.newContext(dir ? { recordVideo: { dir, size: { width: 1280, height: 800 } } } : {});
+}

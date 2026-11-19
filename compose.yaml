@@ -6,6 +6,9 @@ x-labels: &labels
 
 x-host-user: &host-user "${UID:-1000}:${GID:-1000}"
 
+# Every service sets cpus, mem_limit and memswap_limit equal to mem_limit: with mem_limit alone Docker allows twice
+# the memory as swap, so a service could exceed its cap unnoticed. scripts/check-compose.sh enforces this.
+
 services:
   dev:
     build:
@@ -26,6 +29,7 @@ services:
       TEST_DB_APP_PASSWORD: "${APP_DB_PASSWORD:?set in .env}"
     cpus: "1.5"
     mem_limit: 3g
+    memswap_limit: 3g
     networks: [default]
 
   db:
@@ -47,6 +51,7 @@ services:
       retries: 20
     cpus: "0.5"
     mem_limit: 768m
+    memswap_limit: 768m
     networks: [default]
 
   migrate:
@@ -67,6 +72,7 @@ services:
     restart: "no"
     cpus: "0.5"
     mem_limit: 512m
+    memswap_limit: 512m
     networks: [default]
 
   app:
@@ -88,6 +94,7 @@ services:
         condition: service_completed_successfully
     cpus: "1"
     mem_limit: 1g
+    memswap_limit: 1g
     networks: [default]
 
   # Browser-test profile (KTD17). The plain `app` never enables the reset endpoint; these two instances do.
@@ -106,6 +113,7 @@ services:
         condition: service_completed_successfully
     cpus: "1"
     mem_limit: 1g
+    memswap_limit: 1g
     networks:
       default:
         aliases: [wma-web]
@@ -123,6 +131,7 @@ services:
         condition: service_completed_successfully
     cpus: "0.5"
     mem_limit: 512m
+    memswap_limit: 512m
     networks:
       default:
         aliases: [wma-short]
@@ -152,6 +161,7 @@ services:
         condition: service_healthy
     cpus: "1"
     mem_limit: 2g
+    memswap_limit: 2g
     networks: [default]
 
 networks:
