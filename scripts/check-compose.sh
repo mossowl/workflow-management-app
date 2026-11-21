@@ -1,48 +1,95 @@
 #!/usr/bin/env bash
-# Checks every JH compose service against the workspace rules (Projects/CLAUDE.md): jobs.team/jobs.repo labels, runs
-# as the host user, a CPU cap, a memory cap, and memswap_limit equal to mem_limit (no swap past the cap). Also checks
-# that every `docker run` in the scripts caps memory with an equal --memory-swap. Exits 1 listing each violation.
-#   scripts/check-compose.sh
-# Renders the files with `docker compose config` (all profiles) and checks the JSON in the pinned Node container,
-# so the host needs only Docker.
+# Checks the JH stack against the workspace rules (Projects/CLAUDE.md; docs/decisions/0004-compose-guardrails.md):
+#   scripts/check-compose.sh            the compose files, the rules' own controls, and the running JH stack
+#   scripts/check-compose.sh --running  only the running JH stack (used while a heavy step runs)
+#
+# 1. Compose files: compose.yaml and deploy/compose.deploy.yaml, rendered with all profiles. Each service may use
+#    only allowlisted keys (cap_add, security_opt, devices, sysctls, privileged and host or shared namespaces are
+#    refused by name). It needs the jobs.team/jobs.repo labels, the host user, a CPU cap, and a mem_limit with
+#    memswap_limit equal to it. Ports bind 127.0.0.1; bind mounts stay inside the repo; no Docker socket; named
+#    volumes and networks are labeled; no bind-type volume driver_opts.
+# 2. Controls: every rule must reject its rendered negative fixture in tests/compose-rules/ with the expected
+#    message, and the compliant fixture must pass. Synthetic running stacks check the budget rule the same way.
+# 3. Running stack: the caps of all running jobs.team=jh containers must total at most CHECK_CPU_BUDGET CPUs (3) and
+#    CHECK_MEM_BUDGET_GIB GiB (5). Every container must be capped and must not swap past its cap.
+# 4. Every `docker run` in the scripts caps memory with an equal --memory-swap.
+# Rendering uses Docker; the JSON is judged by scripts/compose-rules.mjs in the pinned Node container, so the host
+# needs only Docker.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+CPU_BUDGET="${CHECK_CPU_BUDGET:-3}"
+MEM_BUDGET_BYTES=$(( ${CHECK_MEM_BUDGET_GIB:-5} * 1024 * 1024 * 1024 ))
 NODE_IMAGE="node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20"
-# Rendering needs the variables the files require; placeholders do, since nothing is started.
-export POSTGRES_PASSWORD=x MIGRATOR_DB_PASSWORD=x APP_DB_PASSWORD=x WMA_TAG=check
-{
-  echo '{"file":"compose.yaml","config":'
-  docker compose -f compose.yaml --env-file /dev/null --profile e2e config --format json
-  echo '}'
-  echo '{"file":"deploy/compose.deploy.yaml","config":'
-  docker compose -f deploy/compose.deploy.yaml --env-file /dev/null --profile perf config --format json
-  echo '}'
-} | tr -d '\n' | sed 's/}{"file"/}\n{"file"/g' | docker run --rm -i --label jobs.team=jh --label jobs.repo=workflow-management-app \
-    --cpus 0.5 --memory 256m --memory-swap 256m --user "$(id -u):$(id -g)" "$NODE_IMAGE" node -e '
-  const lines = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
-  const problems = [];
-  for (const line of lines) {
-    const { file, config } = JSON.parse(line);
-    for (const [name, s] of Object.entries(config.services)) {
-      const where = `${file}: ${name}`;
-      const labels = s.labels ?? {};
-      if (labels["jobs.team"] !== "jh" || labels["jobs.repo"] !== "workflow-management-app") problems.push(`${where}: missing jobs.team/jobs.repo labels`);
-      if (!s.user) problems.push(`${where}: no user (must run as the host user)`);
-      if (!s.cpus) problems.push(`${where}: no cpus cap`);
-      if (!s.mem_limit) problems.push(`${where}: no mem_limit`);
-      else if (String(s.memswap_limit) !== String(s.mem_limit)) problems.push(`${where}: memswap_limit (${s.memswap_limit ?? "unset"}) must equal mem_limit (${s.mem_limit})`);
-      if (s.privileged || s.network_mode === "host") problems.push(`${where}: privileged or host networking`);
-      for (const v of s.volumes ?? []) if (String(v.source ?? "").includes("docker.sock")) problems.push(`${where}: mounts the Docker socket`);
-    }
-    for (const [name, v] of Object.entries(config.volumes ?? {})) if ((v.labels ?? {})["jobs.team"] !== "jh") problems.push(`${file}: volume ${name} unlabeled`);
-    for (const [name, n] of Object.entries(config.networks ?? {})) if ((n.labels ?? {})["jobs.team"] !== "jh") problems.push(`${file}: network ${name} unlabeled`);
-  }
-  if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
-  console.log(`compose check passed: ${lines.length} files`);
-'
 
-# docker run in scripts: a --memory cap needs the same --memory-swap.
+rules() {
+  docker run --rm -i --label jobs.team=jh --label jobs.repo=workflow-management-app --cpus 0.5 --memory 256m --memory-swap 256m \
+    --user "$(id -u):$(id -g)" -e REPO_ROOT="$PWD" -v "$PWD/scripts/compose-rules.mjs:/rules/compose-rules.mjs:ro" \
+    "$NODE_IMAGE" node /rules/compose-rules.mjs
+}
+render() { # <label> <compose args...>: one config line for the rules
+  local label=$1; shift
+  printf '{"kind":"config","file":"%s","config":%s}\n' "$label" "$(docker compose "$@" config --format json | tr -d '\n')"
+}
+# The running JH containers, snapshotted before the checker's own container starts.
+running_input() {
+  local ids
+  ids="$(docker ps -q --filter label=jobs.team=jh)"
+  printf '{"kind":"running","cpuBudget":%s,"memBudgetBytes":%s,"containers":%s}\n' "$CPU_BUDGET" "$MEM_BUDGET_BYTES" \
+    "$( [ -n "$ids" ] && docker inspect $ids | tr -d '\n' || echo '[]')"
+}
+
+if [ "${1:-}" = "--running" ]; then
+  running_input | rules
+  exit
+fi
+
+# Placeholders for the variables the files require: nothing is started.
+export POSTGRES_PASSWORD=x MIGRATOR_DB_PASSWORD=x APP_DB_PASSWORD=x WMA_TAG=check
+
+# 2. The controls first: a rule that rejects nothing would pass every file.
+controls=0
+for fixture in tests/compose-rules/*.yaml; do
+  expect="$(sed -n 's/^# expect: //p' "$fixture")"
+  set +e
+  output="$(render "$fixture" -p compose-rule-check -f "$fixture" --env-file /dev/null | rules 2>&1)"
+  status=$?
+  set -e
+  if [ "$expect" = PASS ]; then
+    [ $status -eq 0 ] || { echo "control $fixture should pass but failed:" >&2; echo "$output" >&2; exit 1; }
+  elif [ $status -eq 0 ] || ! grep -qF -- "$expect" <<< "$output"; then
+    echo "control $fixture was not rejected with \"$expect\"; got:" >&2; echo "$output" >&2; exit 1
+  fi
+  controls=$((controls + 1))
+done
+synthetic() { # <expected message or PASS> <containers JSON>
+  set +e
+  output="$(printf '{"kind":"running","cpuBudget":3,"memBudgetBytes":%s,"containers":%s}\n' $((5 * 1024 * 1024 * 1024)) "$2" | rules 2>&1)"
+  status=$?
+  set -e
+  if [ "$1" = PASS ]; then [ $status -eq 0 ] || { echo "running control should pass: $output" >&2; exit 1; }
+  elif [ $status -eq 0 ] || ! grep -qF -- "$1" <<< "$output"; then echo "running control not rejected with \"$1\": $output" >&2; exit 1; fi
+  controls=$((controls + 1))
+}
+c() { printf '{"Name":"/%s","HostConfig":{"NanoCpus":%s,"Memory":%s,"MemorySwap":%s}}' "$1" "$2" "$3" "$4"; }
+G=$((1024 * 1024 * 1024))
+synthetic PASS "[$(c a 1500000000 $((2 * G)) $((2 * G))),$(c b 1500000000 $((3 * G)) $((3 * G)))]"
+synthetic "over the 3 budget" "[$(c a 2000000000 $G $G),$(c b 1500000000 $G $G)]"
+synthetic "over the 5.00 GiB budget" "[$(c a 1000000000 $((3 * G)) $((3 * G))),$(c b 1000000000 $((3 * G)) $((3 * G)))]"
+synthetic "has no CPU cap" "[$(c a 0 $G $G)]"
+synthetic "has no memory cap" "[$(c a 1000000000 0 0)]"
+synthetic "can swap past its cap" "[$(c a 1000000000 $G $((2 * G)))]"
+echo "rule controls passed: $controls"
+
+# 1 and 3. The real files and the running stack.
+{
+  render compose.yaml -f compose.yaml --env-file /dev/null --profile e2e
+  render deploy/compose.deploy.yaml -f deploy/compose.deploy.yaml --env-file /dev/null --profile perf
+  running_input
+} | rules
+echo "compose files passed: compose.yaml, deploy/compose.deploy.yaml"
+
+# 4. docker run in scripts: a --memory cap needs the same --memory-swap.
 status=0
 while IFS= read -r file; do
   if grep -q -- '--memory ' "$file"; then

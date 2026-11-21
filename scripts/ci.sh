@@ -111,7 +111,13 @@ browser_tests() {
   fi
   rm -rf tests/e2e/test-results
   docker compose --profile e2e up -d --wait app-e2e app-short-session
+  # The heaviest moment of the run: the whole JH stack's caps must stay within the track budget (checked once the
+  # runner is up; the result is in this step's log and fails the step).
+  (sleep 30; scripts/check-compose.sh --running) > "$LOG_DIR/browser-footprint.txt" 2>&1 &
+  local footprint=$!
   docker compose --profile e2e run --rm -T e2e
+  wait "$footprint" || { cat "$LOG_DIR/browser-footprint.txt"; return 1; }
+  cat "$LOG_DIR/browser-footprint.txt"
   docker compose --profile e2e stop app-e2e app-short-session
 }
 crash_recovery() { scripts/crash-recovery.sh; }

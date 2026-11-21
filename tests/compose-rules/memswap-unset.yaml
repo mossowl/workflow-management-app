@@ -1,0 +1,12 @@
+# Negative control for scripts/check-compose.sh.
+# expect: memswap_limit (unset) must equal mem_limit
+services:
+  s:
+    image: busybox
+    labels: {jobs.team: jh, jobs.repo: workflow-management-app}
+    user: "1000:1000"
+    cpus: "0.1"
+    mem_limit: 64m
+networks:
+  default:
+    labels: {jobs.team: jh}

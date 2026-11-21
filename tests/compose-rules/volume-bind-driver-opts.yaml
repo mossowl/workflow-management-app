@@ -1,0 +1,18 @@
+# Negative control for scripts/check-compose.sh.
+# expect: uses bind-type driver_opts
+services:
+  s:
+    image: busybox
+    labels: {jobs.team: jh, jobs.repo: workflow-management-app}
+    user: "1000:1000"
+    cpus: "0.1"
+    mem_limit: 64m
+    memswap_limit: 64m
+    volumes: ["data:/data"]
+volumes:
+  data:
+    labels: {jobs.team: jh}
+    driver_opts: {type: none, o: bind, device: /etc}
+networks:
+  default:
+    labels: {jobs.team: jh}

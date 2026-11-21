@@ -1,0 +1,14 @@
+# Negative control for scripts/check-compose.sh.
+# expect: cap_add (added capabilities) is not allowed
+services:
+  s:
+    image: busybox
+    labels: {jobs.team: jh, jobs.repo: workflow-management-app}
+    user: "1000:1000"
+    cpus: "0.1"
+    mem_limit: 64m
+    memswap_limit: 64m
+    cap_add: [NET_ADMIN]
+networks:
+  default:
+    labels: {jobs.team: jh}

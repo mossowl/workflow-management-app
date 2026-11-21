@@ -1,0 +1,14 @@
+# Negative control for scripts/check-compose.sh.
+# expect: ipc (a host or shared IPC namespace) is not allowed
+services:
+  s:
+    image: busybox
+    labels: {jobs.team: jh, jobs.repo: workflow-management-app}
+    user: "1000:1000"
+    cpus: "0.1"
+    mem_limit: 64m
+    memswap_limit: 64m
+    ipc: host
+networks:
+  default:
+    labels: {jobs.team: jh}
