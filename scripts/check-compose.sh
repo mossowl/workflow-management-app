@@ -21,111 +21,86 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+source scripts/lib.sh
 CPU_BUDGET="${CHECK_CPU_BUDGET:-3}"
 MEM_BUDGET_BYTES=$(( ${CHECK_MEM_BUDGET_GIB:-5} * 1024 * 1024 * 1024 ))
-NODE_IMAGE="node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20"
 
-rules() {
-  docker run --rm -i --label jobs.team=jh --label jobs.repo=workflow-management-app --cpus 0.5 --memory 256m --memory-swap 256m \
-    --user "$(id -u):$(id -g)" -e REPO_ROOT="$PWD" -v "$PWD/scripts/compose-rules.mjs:/rules/compose-rules.mjs:ro" \
-    "$NODE_IMAGE" node /rules/compose-rules.mjs
+# One rules container judges every line: the controls, the real files and the running stack.
+rules() { jh_run 0.5 256m -i -e REPO_ROOT="$PWD" -v "$PWD/scripts/compose-rules.mjs:/rules/compose-rules.mjs:ro" "$NODE_IMAGE" node /rules/compose-rules.mjs; }
+# render <label> <control JSON or null> <compose args...>: one config line for the rules.
+render() {
+  local label=$1 control=$2
+  shift 2
+  printf '{"kind":"config","file":"%s","control":%s,"config":%s}\n' "$label" "$control" "$(docker compose "$@" config --format json | tr -d '\n')"
 }
-render() { # <label> <compose args...>: one config line for the rules
-  local label=$1; shift
-  printf '{"kind":"config","file":"%s","config":%s}\n' "$label" "$(docker compose "$@" config --format json | tr -d '\n')"
-}
-# The running JH containers, snapshotted before the checker's own container starts.
+# The running JH containers: one inspect, and their memory.events read in parallel.
 running_input() {
-  local ids
-  ids="$(docker ps -q --filter label=jobs.team=jh)"
-  local containers="[" sep=""
+  local ids events_dir
+  ids="$(docker ps -q --no-trunc --filter label=jobs.team=jh)"
+  events_dir="$(mktemp -d)"
+  for id in $ids; do docker exec "$id" cat /sys/fs/cgroup/memory.events > "$events_dir/$id" 2>/dev/null & done
+  wait
+  local events="{" sep=""
   for id in $ids; do
-    # cgroup v2 inside the container; every JH image ships cat.
-    local events
-    events="$(docker exec "$id" cat /sys/fs/cgroup/memory.events 2>/dev/null | tr '\n' ';' || true)"
-    containers+="$sep$(docker inspect "$id" --format '{"Name":{{json .Name}},"HostConfig":{"NanoCpus":{{.HostConfig.NanoCpus}},"Memory":{{.HostConfig.Memory}},"MemorySwap":{{.HostConfig.MemorySwap}}},"RestartCount":{{.RestartCount}},"State":{"OOMKilled":{{.State.OOMKilled}}}')"
-    containers+="$( [ -n "$events" ] && printf ',"MemoryEvents":"%s"}' "${events//;/\\n}" || printf '}')"
+    [ -s "$events_dir/$id" ] || continue
+    events+="$sep\"$id\":\"$(sed -z 's/\n/\\n/g' "$events_dir/$id")\""
     sep=","
   done
-  printf '{"kind":"running","cpuBudget":%s,"memBudgetBytes":%s,"containers":%s]}\n' "$CPU_BUDGET" "$MEM_BUDGET_BYTES" "$containers"
+  rm -rf "$events_dir"
+  printf '{"kind":"running","cpuBudget":%s,"memBudgetBytes":%s,"memoryEvents":%s},"containers":%s}\n' "$CPU_BUDGET" "$MEM_BUDGET_BYTES" \
+    "$events" "$( [ -n "$ids" ] && docker inspect $ids | tr -d '\n' || echo '[]')"
 }
 
+# Snapshot first: in a pipeline the rules container would start alongside the snapshot and could count itself.
+RUNNING="$(running_input)"
 if [ "${1:-}" = "--running" ]; then
-  running_input | rules
+  rules <<< "$RUNNING"
   exit
 fi
 
 # Placeholders for the variables the files require: nothing is started.
 export POSTGRES_PASSWORD=x MIGRATOR_DB_PASSWORD=x APP_DB_PASSWORD=x WMA_TAG=check
 
-# 2. The controls first: a rule that rejects nothing would pass every file.
-controls=0
-for fixture in tests/compose-rules/*.yaml; do
-  [ "$fixture" = tests/compose-rules/canary.yaml ] && continue
-  expect="$(sed -n 's/^# expect: //p' "$fixture")"
-  set +e
-  output="$(render "$fixture" -p compose-rule-check -f "$fixture" --env-file /dev/null | rules 2>&1)"
-  status=$?
-  set -e
-  if [ "$expect" = PASS ]; then
-    [ $status -eq 0 ] || { echo "control $fixture should pass but failed:" >&2; echo "$output" >&2; exit 1; }
-  elif [ $status -eq 0 ] || ! grep -qF -- "$expect" <<< "$output"; then
-    echo "control $fixture was not rejected with \"$expect\"; got:" >&2; echo "$output" >&2; exit 1
-  fi
-  controls=$((controls + 1))
-done
-synthetic() { # <expected message or PASS> <containers JSON>
-  set +e
-  output="$(printf '{"kind":"running","cpuBudget":3,"memBudgetBytes":%s,"containers":%s}\n' $((5 * 1024 * 1024 * 1024)) "$2" | rules 2>&1)"
-  status=$?
-  set -e
-  if [ "$1" = PASS ]; then [ $status -eq 0 ] || { echo "running control should pass: $output" >&2; exit 1; }
-  elif [ $status -eq 0 ] || ! grep -qF -- "$1" <<< "$output"; then echo "running control not rejected with \"$1\": $output" >&2; exit 1; fi
-  controls=$((controls + 1))
-}
-c() { # <name> <nanocpus> <memory> <memoryswap> [memory.events] [restarts] [oomkilled]
+c() { # <name> <nanocpus> <memory> <memoryswap> [memory.events] [restarts] [oomkilled]: one synthetic container
   printf '{"Name":"/%s","HostConfig":{"NanoCpus":%s,"Memory":%s,"MemorySwap":%s},"MemoryEvents":"%s","RestartCount":%s,"State":{"OOMKilled":%s}}' \
     "$1" "$2" "$3" "$4" "${5:-low 0\\nhigh 0\\nmax 0\\noom 0\\noom_kill 0}" "${6:-0}" "${7:-false}"
 }
+synthetic() { # <id> <expected message or PASS> <containers JSON>; budgets fixed at 3 CPUs / 5 GiB
+  printf '{"kind":"running","control":{"id":"running/%s","expect":"%s"},"cpuBudget":3,"memBudgetBytes":%s,"containers":%s}\n' \
+    "$1" "$2" $((5 * G)) "$3"
+}
 G=$((1024 * 1024 * 1024))
-synthetic PASS "[$(c a 1500000000 $((2 * G)) $((2 * G))),$(c b 1500000000 $((3 * G)) $((3 * G)))]"
-synthetic "over the 3 budget" "[$(c a 2000000000 $G $G),$(c b 1500000000 $G $G)]"
-synthetic "over the 5.00 GiB budget" "[$(c a 1000000000 $((3 * G)) $((3 * G))),$(c b 1000000000 $((3 * G)) $((3 * G)))]"
-synthetic "has no CPU cap" "[$(c a 0 $G $G)]"
-synthetic "has no memory cap" "[$(c a 1000000000 0 0)]"
-synthetic "can swap past its cap" "[$(c a 1000000000 $G $((2 * G)))]"
-synthetic "hit its memory limit (memory.events max > 0)" "[$(c a 1000000000 $G $G 'low 0\nhigh 0\nmax 3\noom 0\noom_kill 0')]"
-synthetic "hit its memory limit (memory.events oom_kill > 0)" "[$(c a 1000000000 $G $G 'low 0\nhigh 0\nmax 0\noom 1\noom_kill 1')]"
-synthetic "has restarted, so its memory.events were reset" "[$(c a 1000000000 $G $G '' 2)]"
-synthetic "was OOM-killed" "[$(c a 1000000000 $G $G '' 0 true)]"
 
-# Canary: a value planted in every field of a violating file must never appear in the output.
-set +e
-canary_output="$(render tests/compose-rules/canary.yaml -p compose-rule-check -f tests/compose-rules/canary.yaml --env-file /dev/null | rules 2>&1)"
-canary_status=$?
-set -e
-# It must fail for the planted violations (so the rules ran on it), and never show the planted value.
-if [ $canary_status -eq 0 ] || ! grep -qF "memswap_limit" <<< "$canary_output" || ! grep -qF "outside the repo" <<< "$canary_output" \
-  || grep -qi "canary7f3a\|7f3a" <<< "$canary_output"; then
-  echo "canary control failed: the check passed or echoed a planted value:" >&2; echo "$canary_output" >&2; exit 1
-fi
-controls=$((controls + 1))
-echo "rule controls passed: $controls"
-
-# 1 and 3. The real files and the running stack.
 {
-  render compose.yaml -f compose.yaml --env-file /dev/null --profile e2e
-  render deploy/compose.deploy.yaml -f deploy/compose.deploy.yaml --env-file /dev/null --profile perf
-  running_input
+  # 2. The controls: one rendered fixture per rule, a compliant one, the canary, and synthetic running stacks.
+  for fixture in tests/compose-rules/*.yaml; do
+    expect="$(sed -n 's/^# expect: //p' "$fixture")"
+    [ "$fixture" = tests/compose-rules/canary.yaml ] && expect=CANARY
+    render "$fixture" "{\"id\":\"$fixture\",\"expect\":\"$expect\"}" -p compose-rule-check -f "$fixture" --env-file /dev/null
+  done
+  synthetic within-budget PASS "[$(c a 1500000000 $((2 * G)) $((2 * G))),$(c b 1500000000 $((3 * G)) $((3 * G)))]"
+  synthetic over-cpu "over the 3 budget" "[$(c a 2000000000 $G $G),$(c b 1500000000 $G $G)]"
+  synthetic over-memory "over the 5.00 GiB budget" "[$(c a 1000000000 $((3 * G)) $((3 * G))),$(c b 1000000000 $((3 * G)) $((3 * G)))]"
+  synthetic no-cpu-cap "has no CPU cap" "[$(c a 0 $G $G)]"
+  synthetic no-memory-cap "has no memory cap" "[$(c a 1000000000 0 0)]"
+  synthetic swap "can swap past its cap" "[$(c a 1000000000 $G $((2 * G)))]"
+  synthetic memory-max "hit its memory limit (memory.events max > 0)" "[$(c a 1000000000 $G $G 'low 0\nhigh 0\nmax 3\noom 0\noom_kill 0')]"
+  synthetic oom-kill "hit its memory limit (memory.events oom_kill > 0)" "[$(c a 1000000000 $G $G 'low 0\nhigh 0\nmax 0\noom 1\noom_kill 1')]"
+  synthetic restarted "has restarted, so its memory.events were reset" "[$(c a 1000000000 $G $G '' 2)]"
+  synthetic oom-killed "was OOM-killed" "[$(c a 1000000000 $G $G '' 0 true)]"
+  # 1 and 3. The real files and the running stack.
+  render compose.yaml null -f compose.yaml --env-file /dev/null --profile e2e
+  render deploy/compose.deploy.yaml null -f deploy/compose.deploy.yaml --env-file /dev/null --profile perf
+  echo "$RUNNING"
 } | rules
 echo "compose files passed: compose.yaml, deploy/compose.deploy.yaml"
 
-# 4. docker run in scripts: a --memory cap needs the same --memory-swap.
+# 4. docker run in scripts (scripts/lib.sh's jh_run is one): a --memory cap needs the same --memory-swap.
 status=0
 while IFS= read -r file; do
   if grep -q -- '--memory ' "$file"; then
-    mem="$(grep -o -- '--memory [0-9a-z]*' "$file" | awk '{print $2}' | sort -u)"
-    swap="$(grep -o -- '--memory-swap [0-9a-z]*' "$file" | awk '{print $2}' | sort -u)"
+    mem="$(grep -o -- '--memory [^ ]*' "$file" | awk '{print $2}' | sort -u)"
+    swap="$(grep -o -- '--memory-swap [^ ]*' "$file" | awk '{print $2}' | sort -u)"
     [ -n "$swap" ] && [ "$mem" = "$swap" ] || { echo "$file: docker run --memory $mem without an equal --memory-swap" >&2; status=1; }
   fi
 done < <(grep -rl --include=*.sh 'docker run' scripts deploy performance | grep -v '^scripts/check-compose.sh$')

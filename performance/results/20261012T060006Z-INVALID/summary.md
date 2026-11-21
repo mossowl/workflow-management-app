@@ -37,9 +37,9 @@ Target: p95 ≤ 300 ms for list and detail, with failed requests counted.
 
 | Rep | Samples | With pending work | Max pending | Max age (s) | Mean age when pending (s) |
 |---|---|---|---|---|---|
-| rep1 | 174 | 0 | 0 | -Infinity | – |
-| rep2 | 173 | 0 | 0 | -Infinity | – |
-| rep3 | 173 | 0 | 0 | -Infinity | – |
+| rep1 | 174 | 0 | 0 | – | – |
+| rep2 | 173 | 0 | 0 | – | – |
+| rep3 | 173 | 0 | 0 | – | – |
 
 ## Time to usable content (ms, navigation to a usable ticket list)
 

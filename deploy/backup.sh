@@ -15,10 +15,7 @@ umask 077
 mkdir -p backups
 DUMP="backups/$PROJECT-$(date -u +%Y%m%dT%H%M%SZ).dump"
 docker exec "$DB" pg_dump -U postgres -Fc workflow > "$DUMP"
-docker exec "$DB" psql -U postgres -d workflow -Atq -c "
-  SELECT 'tickets=' || (SELECT count(*) FROM tickets) || ' comments=' || (SELECT count(*) FROM comments)
-      || ' activity_events=' || (SELECT count(*) FROM activity_events) || ' notifications=' || (SELECT count(*) FROM notifications)
-      || ' users=' || (SELECT count(*) FROM users)" > "$DUMP.counts"
+docker exec -i "$DB" psql -U postgres -d workflow -Atq < deploy/counts.sql > "$DUMP.counts"
 
 echo "dump:     $DUMP"
 echo "size:     $(stat -c %s "$DUMP") bytes"

@@ -1,8 +1,10 @@
 // Rules for JH compose services and the running JH stack (Projects/CLAUDE.md), used by scripts/check-compose.sh.
 // Input on stdin, one JSON document per line:
 //   {"kind":"config","file":...,"config":<docker compose config --format json>}
-//   {"kind":"running","containers":[<docker inspect>...],"cpuBudget":3,"memBudgetBytes":...}
-// Prints "<source>: <problem>" for each violation and exits 1 if there is any. Messages name the file, service
+//   {"kind":"running","containers":[<docker inspect>...],"memoryEvents":{<id>:<memory.events text>},"cpuBudget":3,"memBudgetBytes":...}
+// A line with "control":{"id":...,"expect":<message | "PASS" | "CANARY">} is one of the rules' own controls: it must
+// produce the expected message (or none, or for the canary, violations that never show the planted value).
+// Prints "<source>: <problem>" for each violation of a real input, and each failed control; exits 1 if any. Messages name the file, service
 // and rule, never the offending value (it could be a misplaced secret); the canary control in check-compose.sh
 // proves it.
 
@@ -33,7 +35,7 @@ export function checkConfig(file, config, repoRoot) {
     if (!s.cpus) problems.push(`${at}: no cpus cap`);
     if (!s.mem_limit) problems.push(`${at}: no mem_limit`);
     else if (String(s.memswap_limit) !== String(s.mem_limit)) {
-      problems.push(`${at}: memswap_limit ${s.memswap_limit === undefined ? "is unset; it" : ""} must equal mem_limit`.replace("  ", " "));
+      problems.push(`${at}: memswap_limit ${s.memswap_limit === undefined ? "is unset; it " : ""}must equal mem_limit`);
     }
     for (const p of s.ports ?? []) {
       if (p.host_ip !== "127.0.0.1") problems.push(`${at}: a published port must bind 127.0.0.1`);
@@ -62,7 +64,7 @@ export function checkConfig(file, config, repoRoot) {
   return problems;
 }
 
-export function checkRunning({ containers, cpuBudget, memBudgetBytes }) {
+export function checkRunning({ containers, memoryEvents = {}, cpuBudget, memBudgetBytes }) {
   const problems = [];
   let cpus = 0;
   let memory = 0;
@@ -73,8 +75,9 @@ export function checkRunning({ containers, cpuBudget, memBudgetBytes }) {
     else if (h.MemorySwap !== h.Memory) problems.push(`running: ${c.Name} can swap past its cap (MemorySwap differs from Memory)`);
     // Limit hits since the container's cgroup was created. A restart makes a new cgroup and resets the counters,
     // so a clean memory.events also needs RestartCount 0 and no OOM kill.
-    const events = Object.fromEntries(String(c.MemoryEvents ?? "").split("\n").filter(Boolean).map((l) => l.split(" ")).map(([k, v]) => [k, Number(v)]));
-    if (c.MemoryEvents === undefined) problems.push(`running: ${c.Name} memory.events could not be read`);
+    const text = c.MemoryEvents ?? memoryEvents[c.Id];
+    const events = Object.fromEntries(String(text ?? "").split("\n").filter(Boolean).map((l) => l.split(" ")).map(([k, v]) => [k, Number(v)]));
+    if (text === undefined) problems.push(`running: ${c.Name} memory.events could not be read`);
     else for (const key of ["max", "oom", "oom_kill"]) if (events[key] > 0) problems.push(`running: ${c.Name} hit its memory limit (memory.events ${key} > 0)`);
     if (c.RestartCount > 0) problems.push(`running: ${c.Name} has restarted, so its memory.events were reset`);
     if (c.State?.OOMKilled) problems.push(`running: ${c.Name} was OOM-killed`);
@@ -89,6 +92,20 @@ export function checkRunning({ containers, cpuBudget, memBudgetBytes }) {
   return { problems, total };
 }
 
+const CANARY = "canary7f3a";
+
+/** Judges one control: whether the rules produced what the control expects. */
+function controlFailure({ id, expect }, problems) {
+  if (expect === "PASS") return problems.length ? `should pass but got: ${problems.join("; ")}` : null;
+  if (expect === "CANARY") {
+    // It must fail for its planted violations (so the rules ran on it) and never show the planted value.
+    const output = problems.join("\n");
+    const ran = problems.length > 0 && output.includes("memswap_limit") && output.includes("outside the repo");
+    return ran && !output.toLowerCase().includes(CANARY) ? null : `failed or echoed the planted value: ${output}`;
+  }
+  return problems.some((p) => p.includes(expect)) ? null : `not rejected with "${expect}"; got: ${problems.join("; ") || "nothing"}`;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const repoRoot = process.env.REPO_ROOT;
   const lines = (await new Promise((resolve) => {
@@ -96,15 +113,23 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.stdin.setEncoding("utf8").on("data", (c) => (text += c)).on("end", () => resolve(text));
   })).split("\n").filter(Boolean);
   const problems = [];
+  let controls = 0;
   for (const line of lines) {
     const input = JSON.parse(line);
-    if (input.kind === "config") problems.push(...checkConfig(input.file, input.config, repoRoot));
-    else {
-      const result = checkRunning(input);
-      problems.push(...result.problems);
-      if (!result.problems.length) console.log(`running stack within budget: ${result.total}`);
+    let found;
+    let total;
+    if (input.kind === "config") found = checkConfig(input.file, input.config, repoRoot);
+    else ({ problems: found, total } = checkRunning(input));
+    if (input.control) {
+      controls++;
+      const failure = controlFailure(input.control, found);
+      if (failure) problems.push(`control ${input.control.id}: ${failure}`);
+    } else {
+      problems.push(...found);
+      if (total && !found.length) console.log(`running stack within budget: ${total}`);
     }
   }
+  if (controls) console.log(`rule controls checked: ${controls}`);
   if (problems.length) {
     console.error(problems.join("\n"));
     process.exit(1);

@@ -13,10 +13,13 @@ public sealed class DemoSeed(AppDbContext db, UserManager<AppUser> users, TimePr
 {
     public const string DemoPassword = "Demo-pass-1";
 
+    /// <summary>Acme and Globex, in this order; the performance seed spreads its tickets over them.</summary>
+    internal static readonly Guid[] OrganizationIds = [Guid.Parse("0199a000-0000-7000-8000-000000000001"), Guid.Parse("0199a000-0000-7000-8000-000000000002")];
+
     private static readonly Organization[] Organizations =
     [
-        new() { Id = Guid.Parse("0199a000-0000-7000-8000-000000000001"), Name = "Acme" },
-        new() { Id = Guid.Parse("0199a000-0000-7000-8000-000000000002"), Name = "Globex" },
+        new() { Id = OrganizationIds[0], Name = "Acme" },
+        new() { Id = OrganizationIds[1], Name = "Globex" },
     ];
 
     private static readonly (Guid Id, string UserName, string DisplayName)[] Users =

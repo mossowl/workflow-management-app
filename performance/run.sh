@@ -8,6 +8,7 @@
 # The project is removed at the end (PERF_KEEP=1 keeps it).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/lib.sh
 
 : "${WMA_TAG:?set WMA_TAG to the versioned image tag}"
 REPS="${1:-3}"
@@ -48,19 +49,18 @@ docker exec "$DB" psql -U postgres -d workflow -Atq -c "ANALYZE" >/dev/null
   echo "docker: $(docker --version); $(docker compose version)"
   echo "k6: $(perf --profile perf run --rm -T k6 version 2>/dev/null | head -1)"
   echo "caps as Docker applied them (NanoCpus, Memory and MemorySwap in bytes; MemorySwap = Memory means no swap):"
-  for c in $(perf ps -q); do docker inspect "$c" --format '  {{.Name}} cpus={{.HostConfig.NanoCpus}} mem={{.HostConfig.Memory}} memswap={{.HostConfig.MemorySwap}}'; done
+  docker inspect $(perf ps -q) --format '  {{.Name}} cpus={{.HostConfig.NanoCpus}} mem={{.HostConfig.Memory}} memswap={{.HostConfig.MemorySwap}}'
   echo "  k6 cpus=1 mem=1g memswap=1g (compose k6 service; run containers are checked below as they start)"
-  echo "dataset: seed --perf $TICKETS (fixed seed); rows: $(sql "SELECT 'tickets=' || (SELECT count(*) FROM tickets) || ' comments=' || (SELECT count(*) FROM comments) || ' activity_events=' || (SELECT count(*) FROM activity_events)")"
+  echo "dataset: seed --perf $TICKETS (fixed seed); rows: $(docker exec -i "$DB" psql -U postgres -d workflow -Atq < deploy/counts.sql)"
   echo "request mix per session iteration: list, list page 2 (cursor), list filtered by status, detail; then 1 s pause"
   echo "plus 1 comment/s from Ada during the measurement (notification work for the queue-age sample)"
   echo "warm-up 1 min, measurement 5 min, 20 sessions, $REPS repetitions; cache warm after warm-up; TLS through the proxy"
 } > "$OUT/environment.txt"
-cat "$OUT/environment.txt" | tee -a "$OUT/run.log" >/dev/null
+cat "$OUT/environment.txt" >> "$OUT/run.log"
 # Results taken while a service swaps past its cap would mislead: refuse to measure unless swap equals memory.
-for c in $(perf ps -q); do
-  [ "$(docker inspect "$c" --format '{{.HostConfig.MemorySwap}}')" = "$(docker inspect "$c" --format '{{.HostConfig.Memory}}')" ] \
-    || { log "$(docker inspect "$c" --format '{{.Name}}') can swap past its memory cap; aborting"; exit 1; }
-done
+while read -r name memory swap; do
+  [ "$swap" = "$memory" ] || { log "$name can swap past its memory cap; aborting"; exit 1; }
+done < <(docker inspect $(perf ps -q) --format '{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}')
 
 for rep in $(seq 1 "$REPS"); do
   REP_DIR="$OUT/rep$rep"
@@ -96,13 +96,12 @@ done
 log "time to usable content: 10 samples at 1280 and 375 px"
 PROXY="$(perf ps -q proxy)"
 (sleep 3; scripts/check-compose.sh --running) > "$OUT/time-to-usable-footprint.txt" 2>&1 &
-docker run --rm --network "container:$PROXY" --user "$(id -u):$(id -g)" --label jobs.team=jh --label jobs.repo=workflow-management-app \
-  --cpus 1 --memory 2g --memory-swap 2g -v "$PWD:/workspace" -w /workspace/tests/e2e \
+jh_run 1 2g --network "container:$PROXY" -v "$PWD:/workspace" -w /workspace/tests/e2e \
   -e HOME=/tmp -e NODE_PATH=/workspace/tests/e2e/node_modules -e BASE_URL=https://localhost:8443 \
   -e TTU_OUT="/workspace/$OUT/time-to-usable" -e TTU_SAMPLES=10 \
   mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f \
   npx playwright test specs/time-to-usable.spec.ts --reporter=line --output "/tmp/ttu-results" > "$OUT/time-to-usable.log" 2>&1 \
   || { log "time to usable: failed (see $OUT/time-to-usable.log)"; exit 1; }
-cat "$OUT"/time-to-usable-*.json | tee -a "$OUT/run.log" >/dev/null
+cat "$OUT"/time-to-usable-*.json >> "$OUT/run.log"
 
 log "measurement complete: $OUT"

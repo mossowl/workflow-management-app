@@ -4,9 +4,10 @@ namespace WorkflowApp.Persistence.Seed;
 
 /// <summary>
 /// <c>seed --perf n</c> (KTD19): n tickets split evenly across Acme and Globex, on top of the demo seed. The data is a
-/// pure function of n: IDs are md5 hashes of the ticket number, timestamps count from a fixed instant, and statuses,
-/// assignees and comments follow the number, so every run (and a run on a fresh database) produces the same rows.
-/// Existing rows are kept (ON CONFLICT DO NOTHING), so running it again adds nothing.
+/// pure function of n and the demo memberships: IDs are md5 hashes of the ticket number, timestamps count from a
+/// fixed instant, and statuses, assignees (the organization's members, administrator first, then by user ID) and
+/// comments follow the number. Every run, and a run on a fresh database, produces the same rows. Existing rows are
+/// kept (ON CONFLICT DO NOTHING), so running it again adds nothing.
 /// </summary>
 public sealed class PerfSeed(AppDbContext db)
 {
@@ -14,23 +15,22 @@ public sealed class PerfSeed(AppDbContext db)
     // (PersistenceSetup) is for requests, not for this operator command.
     private const string OperatorStatementTimeout = "SET LOCAL statement_timeout = '10min'";
 
+    /// <summary>Returns the total number of tickets afterwards.</summary>
+    /// <exception cref="InvalidOperationException">Not all n perf tickets exist afterwards (no demo memberships).</exception>
     public async Task<int> RunAsync(int tickets, CancellationToken cancellationToken = default)
     {
+        var (acme, globex) = (DemoSeed.OrganizationIds[0], DemoSeed.OrganizationIds[1]);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlRawAsync(OperatorStatementTimeout, cancellationToken);
-        var written = await db.Database.ExecuteSqlAsync($"""
-            WITH members (org_id, slot, user_id) AS (
-                VALUES ('0199a000-0000-7000-8000-000000000001'::uuid, 0, '0199a000-0000-7000-8000-000000000101'::uuid),
-                       ('0199a000-0000-7000-8000-000000000001'::uuid, 1, '0199a000-0000-7000-8000-000000000102'::uuid),
-                       ('0199a000-0000-7000-8000-000000000001'::uuid, 2, '0199a000-0000-7000-8000-000000000103'::uuid),
-                       ('0199a000-0000-7000-8000-000000000002'::uuid, 0, '0199a000-0000-7000-8000-000000000104'::uuid),
-                       ('0199a000-0000-7000-8000-000000000002'::uuid, 1, '0199a000-0000-7000-8000-000000000105'::uuid),
-                       ('0199a000-0000-7000-8000-000000000002'::uuid, 2, '0199a000-0000-7000-8000-000000000103'::uuid)
+        await db.Database.ExecuteSqlAsync($"""
+            WITH members AS (
+                -- Slot 0 is the administrator (the creator of every ticket), then the members by user ID.
+                SELECT org_id, user_id, (row_number() OVER (PARTITION BY org_id ORDER BY (role <> 'admin'), user_id) - 1)::int AS slot
+                FROM memberships WHERE org_id IN ({acme}, {globex})
             ), plan AS (
                 SELECT n,
                        md5('perf-ticket-' || n)::uuid AS id,
-                       CASE WHEN n % 2 = 0 THEN '0199a000-0000-7000-8000-000000000001'::uuid
-                            ELSE '0199a000-0000-7000-8000-000000000002'::uuid END AS org_id,
+                       CASE WHEN n % 2 = 0 THEN {acme} ELSE {globex} END AS org_id,
                        CASE WHEN n % 20 < 3 THEN 'open' WHEN n % 20 < 8 THEN 'in_progress' ELSE 'resolved' END AS status,
                        n % 4 AS assignee_slot, -- slot 3: unassigned
                        timestamptz '2026-01-01 00:00:00Z' + n * interval '37 seconds' AS created_at
@@ -75,6 +75,16 @@ public sealed class PerfSeed(AppDbContext db)
             FROM comment_plan
             ON CONFLICT (id) DO NOTHING
             """, cancellationToken);
+        // Without the demo memberships the joins above insert nothing, silently; refuse that outcome.
+        var present = await db.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM tickets
+            WHERE id IN (SELECT md5('perf-ticket-' || n)::uuid FROM generate_series(1, {tickets}) AS n)
+            """).SingleAsync(cancellationToken);
+        if (present != tickets)
+        {
+            throw new InvalidOperationException(
+                $"seed --perf found {present} of {tickets} perf tickets afterwards; are the demo organizations and memberships seeded?");
+        }
         var count = await db.Tickets.CountAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return count;

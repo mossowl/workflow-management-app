@@ -28,10 +28,7 @@ docker exec -i "$DB" pg_restore -U postgres -d workflow --exit-on-error < "$DUMP
 
 log "migrating and starting the app"
 compose up -d --wait >/dev/null 2>&1 || { compose logs; exit 1; }
-restored="$(docker exec "$DB" psql -U postgres -d workflow -Atq -c "
-  SELECT 'tickets=' || (SELECT count(*) FROM tickets) || ' comments=' || (SELECT count(*) FROM comments)
-      || ' activity_events=' || (SELECT count(*) FROM activity_events) || ' notifications=' || (SELECT count(*) FROM notifications)
-      || ' users=' || (SELECT count(*) FROM users)")"
+restored="$(docker exec -i "$DB" psql -U postgres -d workflow -Atq < deploy/counts.sql)"
 log "backup counts:   $(cat "$DUMP.counts")"
 log "restored counts: $restored"
 [ "$restored" = "$(cat "$DUMP.counts")" ] || { log "FAIL: counts differ"; exit 1; }

@@ -59,3 +59,19 @@ public sealed class PerfSeedTests(TestDatabase database) : IClassFixture<TestDat
     private Task<int> RunAsync(params string[] args) =>
         CliEntry.RunAsync([.. args, $"--ConnectionStrings:{PersistenceSetup.ConnectionStringName}={database.AppConnectionString}"]);
 }
+
+/// <summary>Without the demo memberships the perf seed's joins would insert nothing; it must say so, not succeed.</summary>
+public sealed class PerfSeedGuardTests(TestDatabase database) : IClassFixture<TestDatabase>
+{
+    [Fact]
+    public async Task Perf_seed_on_a_database_without_the_demo_memberships_fails_instead_of_writing_nothing()
+    {
+        await using var db = database.CreateAppContext();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => new WorkflowApp.Persistence.Seed.PerfSeed(db).RunAsync(10, TestContext.Current.CancellationToken));
+
+        Assert.Contains("found 0 of 10 perf tickets", error.Message, StringComparison.Ordinal);
+        Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM tickets"));
+    }
+}

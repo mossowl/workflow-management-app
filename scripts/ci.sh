@@ -38,13 +38,14 @@ if docker ps -q --filter label=jobs.team=jh --filter "label=com.docker.compose.p
 fi
 
 # A clean clone has no credentials: generate throwaway ones (git-ignored, owner-only).
+random_hex() { od -An -N16 -tx1 /dev/urandom | tr -d ' \n'; }
 new_env() {
   local file=$1 port_line=$2
   [ -f "$file" ] && return
   (umask 077; {
-    echo "POSTGRES_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
-    echo "MIGRATOR_DB_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
-    echo "APP_DB_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    echo "POSTGRES_PASSWORD=$(random_hex)"
+    echo "MIGRATOR_DB_PASSWORD=$(random_hex)"
+    echo "APP_DB_PASSWORD=$(random_hex)"
     echo "$port_line"
   } > "$file")
   log "generated $file with throwaway credentials"
@@ -95,8 +96,9 @@ dev() { docker compose run --rm -T dev bash -c "$1"; }
 build_images() { docker compose build dev migrate app; }
 restore() { dev 'dotnet restore WorkflowApp.sln --locked-mode && npm --prefix frontend ci --no-audit --no-fund'; }
 lint_typecheck() { dev 'npm --prefix frontend run lint && npm --prefix frontend run typecheck && dotnet build WorkflowApp.sln -warnaserror --no-restore'; }
-unit_tests() { dev 'dotnet test tests/unit/Backend.UnitTests --no-restore && npm --prefix frontend run test -- --run'; }
-integration_tests() { docker compose up -d --wait db && dev 'dotnet test tests/integration/Backend.IntegrationTests --no-restore'; }
+# The lint-typecheck step built everything with warnings as errors; the test steps reuse that build.
+unit_tests() { dev 'dotnet test tests/unit/Backend.UnitTests --no-build && npm --prefix frontend run test -- --run'; }
+integration_tests() { docker compose up -d --wait db && dev 'dotnet test tests/integration/Backend.IntegrationTests --no-build'; }
 migration_checks() {
   # The prior-schema round trip (M2Baseline to head) runs in the integration step (Migrations/PriorSchemaTests).
   dev 'dotnet tool restore && dotnet ef migrations has-pending-model-changes --project backend/Persistence'

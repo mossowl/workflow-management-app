@@ -10,7 +10,13 @@ const ca = process.env.SMOKE_CA;
 if (!ca) throw new Error("SMOKE_CA is not set");
 
 const jars = { anon: new Map(), ada: new Map(), ben: new Map() };
-const secureCookies = new Set();
+// Per user: the names of the cookies the server last set with the Secure attribute.
+const secureCookies = { anon: new Set(), ada: new Set(), ben: new Set() };
+
+function fail(message) {
+  console.error(`FAIL: ${message}`);
+  process.exit(1);
+}
 
 function request(who, method, path, body, headers = {}) {
   const jar = jars[who];
@@ -44,7 +50,8 @@ function request(who, method, path, body, headers = {}) {
             const expired = attributes.some((a) => /^\s*expires=Thu, 01 Jan 1970/i.test(a)) || value === "";
             if (expired) jar.delete(name);
             else jar.set(name, value);
-            if (attributes.some((a) => a.trim().toLowerCase() === "secure")) secureCookies.add(name);
+            if (attributes.some((a) => a.trim().toLowerCase() === "secure")) secureCookies[who].add(name);
+            else secureCookies[who].delete(name);
           }
           const json = (res.headers["content-type"] ?? "").includes("json");
           resolve({ status: res.statusCode, requestId: res.headers["x-request-id"], text, json });
@@ -60,10 +67,7 @@ function request(who, method, path, body, headers = {}) {
 async function step(who, label, expected, method, path, body, headers) {
   const res = await request(who, method, path, body, headers);
   console.log(`${label.padEnd(34)} ${res.status} ${method} ${path}  request-id ${res.requestId ?? "none"}`);
-  if (res.status !== expected) {
-    console.error(`FAIL: expected ${expected}\n${res.text}`);
-    process.exit(1);
-  }
+  if (res.status !== expected) fail(`expected ${expected}\n${res.text}`);
   return res.json && res.text ? JSON.parse(res.text) : undefined;
 }
 
@@ -73,10 +77,7 @@ async function signIn(who) {
   await step(who, `${who}: refresh anti-forgery token`, 204, "GET", "/api/session/antiforgery");
   // The deployment keeps the default cookie policy, Always (never SameAsRequest).
   for (const name of ["wma_session", "XSRF-TOKEN"]) {
-    if (!secureCookies.has(name)) {
-      console.error(`FAIL: cookie ${name} is not Secure`);
-      process.exit(1);
-    }
+    if (!secureCookies[who].has(name)) fail(`${who}'s cookie ${name} is not Secure`);
   }
 }
 
@@ -98,10 +99,7 @@ const started = await step("ben", "ben: start progress", 200, "PATCH", `/api/org
   { expectedVersion: detail.ticket.version, status: "in_progress" });
 const resolved = await step("ben", "ben: resolve", 200, "PATCH", `/api/organizations/${acme}/tickets/${ticket.id}`,
   { expectedVersion: started.version, status: "resolved" });
-if (resolved.status !== "resolved") {
-  console.error(`FAIL: ticket status is ${resolved.status}`);
-  process.exit(1);
-}
+if (resolved.status !== "resolved") fail(`ticket status is ${resolved.status}`);
 
 // The worker delivers the assignment notification in the background (KTD12); allow it 30 s.
 let notification;
@@ -110,10 +108,7 @@ for (let attempt = 0; attempt < 30 && !notification; attempt++) {
   notification = page.items.find((n) => n.ticketId === ticket.id && n.kind === "assigned");
   if (!notification) await new Promise((r) => setTimeout(r, 1000));
 }
-if (!notification) {
-  console.error("FAIL: no assignment notification for Ben within 30 s");
-  process.exit(1);
-}
+if (!notification) fail("no assignment notification for Ben within 30 s");
 await step("ben", "ben: read notification", 204, "POST", `/api/organizations/${acme}/notifications/${notification.id}/read`);
 
 await step("ada", "ada: sign out", 204, "DELETE", "/api/session");

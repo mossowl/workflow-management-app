@@ -31,7 +31,8 @@ WMA_TAG=<version>-<sha> performance/run.sh        # 3 repetitions; e.g. WMA_TAG=
 - 20 sessions (k6 virtual users) spread over the five demo users. Each repeats this iteration: list (first page,
   25 rows), list page 2 (by cursor), list filtered by status, then the detail of a ticket from the first page,
   followed by a 1 s pause. The pause makes them 20 sessions rather than 20 tight loops.
-- During the measurement, one comment per second from Ada keeps notification work flowing for the queue-age sample.
+- During the measurement, one comment per second from Ada keeps notification work flowing for the queue-age sample. Each
+  commenting session fetches the open tickets once and reuses them, so no unmeasured list requests add load.
 - 1 minute of warm-up (not reported), then 5 minutes measured; 3 repetitions.
 - Everything goes through the TLS proxy, as a real client would. k6 skips verification of the local CA.
 

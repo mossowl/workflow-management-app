@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using WorkflowApp.Api;
 using WorkflowApp.Api.Auth;
 using WorkflowApp.Persistence.Sessions;
 using WorkflowApp.Backend.IntegrationTests.Infrastructure;
@@ -144,7 +145,7 @@ public sealed class SessionTests(TestDatabase database) : IClassFixture<TestData
         await using var factory = new AppFactory(database.AppConnectionString, new Dictionary<string, string?>
         {
             ["Session:CookieSecurePolicy"] = "Always",
-            ["Proxy:TrustForwardedHeaders"] = trusted,
+            [WebApp.TrustForwardedHeadersKey] = trusted,
         });
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/session/antiforgery");
         request.Headers.Add("X-Forwarded-Proto", "https");

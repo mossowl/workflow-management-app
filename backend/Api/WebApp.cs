@@ -1,6 +1,6 @@
 using System.Text.Json;
-using Microsoft.AspNetCore.HttpOverrides;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.HttpOverrides;
 using WorkflowApp.Api.Auth;
 using WorkflowApp.Api.Diagnostics;
 using WorkflowApp.Api.Endpoints;
@@ -12,6 +12,9 @@ namespace WorkflowApp.Api;
 /// <summary>Builds the single application: same-origin API and built SPA in one process (R1).</summary>
 public static class WebApp
 {
+    /// <summary>Set only where a TLS proxy is the app's sole client (deploy/compose.deploy.yaml; decision 0003).</summary>
+    public const string TrustForwardedHeadersKey = "Proxy:TrustForwardedHeaders";
+
     public static WebApplication Build(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
@@ -31,7 +34,7 @@ public static class WebApp
 
         var app = builder.Build();
 
-        if (app.Configuration.GetValue<bool>("Proxy:TrustForwardedHeaders"))
+        if (app.Configuration.GetValue<bool>(TrustForwardedHeadersKey))
         {
             // Deployment terminates TLS in a proxy that alone can reach the app (deploy/compose.deploy.yaml), so the
             // scheme it forwards is trusted from any address; Secure cookies and anti-forgery then see HTTPS.

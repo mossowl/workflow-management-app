@@ -1,13 +1,22 @@
 // Builds <run>/summary.md, the figures docs/results cites, from a run's raw outputs (U17). Deterministic: the same
 // files always give the same bytes, so performance/summarize.sh --check can regenerate and compare.
-//   node performance/summarize.mjs <run dir>   (performance/summarize.sh runs it in the pinned Node container)
+//   node performance/summarize.mjs <run dir>...   (performance/summarize.sh runs it in the pinned Node container)
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const TARGET_MS = 300;
-const ENDPOINTS = ["list", "list_page2", "list_filtered", "detail", "comment"];
-const run = process.argv[2];
+const TARGET_MS = 300; // the plan's Success Criteria: p95 at most 300 ms for list and detail
+const ENDPOINTS = ["list", "list_page2", "list_filtered", "detail", "comment"]; // as tagged by performance/k6/list-detail.js
+
+async function sha256(path) {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest("hex");
+}
+
+for (const run of process.argv.slice(2)) await summarize(run);
+
+async function summarize(run) {
 const read = (p) => readFileSync(join(run, p));
 const text = (p) => read(p).toString("utf8");
 const lines = (p) => text(p).split("\n").filter((l) => l.length > 0);
@@ -46,7 +55,8 @@ for (const rep of reps) {
   const pending = rows.filter((r) => r[2] !== undefined && r[2] !== "");
   const ages = pending.map((r) => Number(r[2]));
   const mean = ages.length ? ages.reduce((a, b) => a + b, 0) / ages.length : NaN;
-  out.push(`| ${rep} | ${rows.length} | ${pending.length} | ${Math.max(0, ...rows.map((r) => Number(r[1])))} | ${fmt(Math.max(...ages), 3)} | ${fmt(mean, 3)} |`);
+  const maxAge = ages.length ? Math.max(...ages) : NaN; // no pending sample: shown as "–"
+  out.push(`| ${rep} | ${rows.length} | ${pending.length} | ${Math.max(0, ...rows.map((r) => Number(r[1])))} | ${fmt(maxAge, 3)} | ${fmt(mean, 3)} |`);
 }
 
 out.push("", "## Time to usable content (ms, navigation to a usable ticket list)", "", "| Width | Samples | Median | p90 | Max |", "|---|---|---|---|---|");
@@ -62,7 +72,8 @@ for (const f of [...reps.flatMap((r) => [`${r}/footprint.txt`, `${r}/footprint-e
 
 out.push("", "## Raw samples", "", "| File | Bytes | sha256 |", "|---|---|---|");
 for (const rep of reps) {
-  const raw = read(`${rep}/raw.csv.gz`);
-  out.push(`| ${rep}/raw.csv.gz | ${raw.length} | ${createHash("sha256").update(raw).digest("hex")} |`);
+  const raw = join(run, `${rep}/raw.csv.gz`);
+  out.push(`| ${rep}/raw.csv.gz | ${statSync(raw).size} | ${await sha256(raw)} |`);
 }
 writeFileSync(join(run, "summary.md"), out.join("\n") + "\n");
+}
