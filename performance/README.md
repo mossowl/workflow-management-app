@@ -45,9 +45,12 @@ WMA_TAG=<version>-<sha> performance/run.sh        # 3 repetitions; e.g. WMA_TAG=
 | `run.log` | The run's progress and the per-repetition summaries. |
 | `rep<n>/summary.json` | k6's full summary: per-endpoint latency percentiles and failure rates (measurement phase), and query counts. |
 | `rep<n>/k6.log` | k6's output, ending with the per-endpoint table. |
-| `rep<n>/raw.csv.gz` | Every sample k6 recorded. Git-ignored because of its size; the results file records each file's size and sha256. |
+| `rep<n>/raw.csv.gz` | Every sample k6 recorded (about 3 MB per repetition, committed); the results file records each sha256. |
 | `rep<n>/queue-age.csv` | Pending work rows and the oldest one's age, every 2 s. |
 | `time-to-usable-<project>.json` | Time-to-usable samples in ms. |
 
-Failed and timed-out requests count in the latency figures (k6 records every request). The results write-up is
+Failed and timed-out requests count in the latency figures (k6 records every request). A repetition where 1% or more
+of any endpoint's measured requests failed fails k6's threshold, and the run stops: such figures are failures, not
+latencies (see `performance/results/20261012T060006Z-INVALID/INVALID.md`). Each virtual user keeps its cookies across
+iterations (`noCookiesReset`), so it stays one signed-in session. The results write-up is
 `docs/results/performance-<date>.md`.

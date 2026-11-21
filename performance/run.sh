@@ -77,7 +77,7 @@ for rep in $(seq 1 "$REPS"); do
   # The track budget, judged on the running stack while k6 runs. Recorded, not enforced here: a measurement over
   # budget is reported as such (docs/results).
   (sleep 30; scripts/check-compose.sh --running) > "$REP_DIR/footprint.txt" 2>&1 &
-  perf --profile perf run --rm -T -e OUT_DIR="/perf/results/$RUN/rep$rep" k6 \
+  perf --profile perf run --rm -T -e OUT_DIR="/perf/results/$RUN/rep$rep" -e WARMUP="${WARMUP:-1m}" -e DURATION="${DURATION:-5m}" k6 \
     run --out "csv=/perf/results/$RUN/rep$rep/raw.csv.gz" /perf/k6/list-detail.js > "$REP_DIR/k6.log" 2>&1 || {
     kill "$sampler"; log "repetition $rep: k6 failed (see $REP_DIR/k6.log)"; exit 1; }
   kill "$sampler"; wait "$sampler" 2>/dev/null || true
@@ -89,7 +89,7 @@ done
 # browser reaches https://localhost:8443 like a local user. 10 samples per width, after the k6 runs.
 log "time to usable content: 10 samples at 1280 and 375 px"
 PROXY="$(perf ps -q proxy)"
-(sleep 20; scripts/check-compose.sh --running) > "$OUT/time-to-usable-footprint.txt" 2>&1 &
+(sleep 3; scripts/check-compose.sh --running) > "$OUT/time-to-usable-footprint.txt" 2>&1 &
 docker run --rm --network "container:$PROXY" --user "$(id -u):$(id -g)" --label jobs.team=jh --label jobs.repo=workflow-management-app \
   --cpus 1 --memory 2g --memory-swap 2g -v "$PWD:/workspace" -w /workspace/tests/e2e \
   -e HOME=/tmp -e NODE_PATH=/workspace/tests/e2e/node_modules -e BASE_URL=https://localhost:8443 \

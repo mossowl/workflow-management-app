@@ -18,6 +18,9 @@ const commentsPosted = new Counter("comments_posted");
 
 export const options = {
   insecureSkipTLSVerify: true, // the deployment's local CA; this run measures latency, not trust
+  // Each virtual user is one signed-in session for the whole run. k6 otherwise empties the cookie jar at every
+  // iteration, and every request after the first iteration fails with 401 (the first run did exactly that).
+  noCookiesReset: true,
   discardResponseBodies: false,
   scenarios: {
     warmup: { executor: "constant-vus", vus: 20, duration: WARMUP, exec: "browse", tags: { phase: "warmup" } },
@@ -25,7 +28,7 @@ export const options = {
     // Comments keep notification work flowing during the measurement, so the queue age is sampled under load.
     comments: {
       executor: "constant-arrival-rate", rate: 1, timeUnit: "1s", duration: DURATION, startTime: WARMUP,
-      preAllocatedVUs: 2, exec: "comment", tags: { phase: "measure" },
+      preAllocatedVUs: 4, maxVUs: 8, exec: "comment", tags: { phase: "measure" },
     },
   },
   summaryTrendStats: ["count", "min", "med", "avg", "p(90)", "p(95)", "p(99)", "max"],
@@ -110,6 +113,8 @@ function textSummary(data) {
 for (const endpoint of ["list", "list_page2", "list_filtered", "detail", "comment"]) {
   options.thresholds = options.thresholds ?? {};
   options.thresholds[`http_req_duration{endpoint:${endpoint},phase:measure}`] = ["max>=0"];
-  options.thresholds[`http_req_failed{endpoint:${endpoint},phase:measure}`] = ["rate>=0"];
+  // Validity gate: a repetition where 1% or more of an endpoint's measured requests failed is not a measurement.
+  // k6 then exits non-zero and performance/run.sh stops.
+  options.thresholds[`http_req_failed{endpoint:${endpoint},phase:measure}`] = ["rate<0.01"];
   options.thresholds[`query_count{endpoint:${endpoint},phase:measure}`] = ["max>=0"];
 }

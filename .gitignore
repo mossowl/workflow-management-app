@@ -9,5 +9,3 @@ TestResults/
 .vs/
 .idea/
 *.tsbuildinfo
-# Raw k6 samples are large; performance/results/<run>/ keeps them locally and the results file records their checksums.
-performance/results/*/rep*/raw.csv.gz
