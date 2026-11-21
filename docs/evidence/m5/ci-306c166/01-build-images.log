@@ -1,0 +1,263 @@
+#0 building with "default" instance using docker driver
+
+#1 [dev internal] load build definition from Dockerfile
+#1 transferring dockerfile: 3.55kB done
+#1 DONE 0.0s
+
+#2 [migrate internal] load build definition from Dockerfile
+#2 transferring dockerfile: 3.55kB done
+#2 DONE 0.0s
+
+#3 [migrate internal] load metadata for mcr.microsoft.com/dotnet/runtime-deps:10.0.12-noble@sha256:12dd273c196e92aa91542749b8df0996f497f812811abba9e6613b484f681dd0
+#3 DONE 0.0s
+
+#4 [dev internal] load metadata for mcr.microsoft.com/dotnet/sdk:10.0.401-noble@sha256:e70cdb7f80b0348f5cb85f19a8f670fca061f033d57eed12fa003d58b0e06317
+#4 DONE 0.0s
+
+#5 [migrate internal] load metadata for docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+#5 DONE 0.0s
+
+#6 [migrate internal] load .dockerignore
+#6 transferring context: 129B done
+#6 DONE 0.0s
+
+#7 [dev internal] load .dockerignore
+#7 transferring context: 129B done
+#7 DONE 0.0s
+
+#8 [migrate internal] load build context
+#8 DONE 0.0s
+
+#9 [dev dev 1/5] FROM mcr.microsoft.com/dotnet/sdk:10.0.401-noble@sha256:e70cdb7f80b0348f5cb85f19a8f670fca061f033d57eed12fa003d58b0e06317
+#9 resolve mcr.microsoft.com/dotnet/sdk:10.0.401-noble@sha256:e70cdb7f80b0348f5cb85f19a8f670fca061f033d57eed12fa003d58b0e06317 0.0s done
+#9 DONE 0.0s
+
+#10 [migrate migrator 1/3] FROM mcr.microsoft.com/dotnet/runtime-deps:10.0.12-noble@sha256:12dd273c196e92aa91542749b8df0996f497f812811abba9e6613b484f681dd0
+#10 resolve mcr.microsoft.com/dotnet/runtime-deps:10.0.12-noble@sha256:12dd273c196e92aa91542749b8df0996f497f812811abba9e6613b484f681dd0 0.0s done
+#10 DONE 0.0s
+
+#11 [migrate node 1/1] FROM docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+#11 resolve docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 0.0s done
+#11 DONE 0.0s
+
+#12 [dev dev 2/5] COPY --from=node /usr/local/bin/node /usr/local/bin/node
+#12 CACHED
+
+#13 [dev dev 3/5] COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+#13 CACHED
+
+#14 [dev dev 4/5] RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx  && mkdir -p /home/dev /cache/nuget /cache/npm  && chmod 1777 /home/dev /cache /cache/nuget /cache/npm
+#14 CACHED
+
+#15 [dev dev 5/5] WORKDIR /workspace
+#15 CACHED
+
+#13 [migrate dev 3/5] COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+#13 CACHED
+
+#14 [migrate dev 4/5] RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx  && mkdir -p /home/dev /cache/nuget /cache/npm  && chmod 1777 /home/dev /cache /cache/nuget /cache/npm
+#14 CACHED
+
+#12 [migrate dev 2/5] COPY --from=node /usr/local/bin/node /usr/local/bin/node
+#12 CACHED
+
+#8 [migrate internal] load build context
+#8 transferring context: 478.87kB 0.0s done
+#8 DONE 0.0s
+
+#16 [migrate backend-build  8/10] RUN dotnet restore backend/Api/Api.csproj --locked-mode  && dotnet restore backend/Persistence/Persistence.csproj -r linux-x64  && dotnet tool restore
+#16 CACHED
+
+#17 [migrate backend-build  5/10] COPY backend/Application/Application.csproj backend/Application/packages.lock.json backend/Application/
+#17 CACHED
+
+#18 [migrate backend-build 10/10] RUN dotnet publish backend/Api/Api.csproj -c Release --no-restore -o /out
+#18 CACHED
+
+#19 [migrate backend-build  1/10] WORKDIR /src
+#19 CACHED
+
+#20 [migrate backend-build  9/10] COPY backend/ backend/
+#20 CACHED
+
+#21 [migrate backend-build  7/10] COPY backend/Notifications/Notifications.csproj backend/Notifications/packages.lock.json backend/Notifications/
+#21 CACHED
+
+#22 [migrate migrator 2/3] WORKDIR /migrator
+#22 CACHED
+
+#23 [migrate backend-build  2/10] COPY .config/ .config/
+#23 CACHED
+
+#24 [migrate backend-build  3/10] COPY Directory.Build.props Directory.Packages.props WorkflowApp.sln ./
+#24 CACHED
+
+#25 [migrate backend-build  6/10] COPY backend/Persistence/Persistence.csproj backend/Persistence/packages.lock.json backend/Persistence/
+#25 CACHED
+
+#26 [migrate migrations-build 1/1] RUN dotnet ef migrations bundle --project backend/Persistence --startup-project backend/Persistence       --configuration Release --self-contained -r linux-x64 -o /bundle/efbundle
+#26 CACHED
+
+#27 [migrate backend-build  4/10] COPY backend/Api/Api.csproj backend/Api/packages.lock.json backend/Api/
+#27 CACHED
+
+#28 [migrate migrator 3/3] COPY --from=migrations-build /bundle/efbundle ./efbundle
+#28 CACHED
+
+#29 [dev] exporting to image
+#29 exporting layers done
+#29 exporting manifest sha256:970ca4550f3832ab1f4c8efa0e33322e6a535335f4e4d20bdb9703a2da6af9cf done
+#29 exporting config sha256:cc7dded2fdfcce863589a4cccf35000093fbad8660e64b526208f1c4c334453b done
+#29 exporting attestation manifest sha256:b4a2b879f6d5d4be7e9f4792618e7eefc8f528cbf950e7a562934240221d62ce done
+#29 exporting manifest list sha256:98a224b018df1ee943d148aca2977259b2a4e2c5aaf5cb02f508c102be8d87de done
+#29 naming to docker.io/library/jh-workflow-management-app-dev:local done
+#29 unpacking to docker.io/library/jh-workflow-management-app-dev:local done
+#29 DONE 0.1s
+
+#30 [migrate] exporting to image
+#30 exporting layers done
+#30 exporting manifest sha256:e46fa02c594567b125bbd5f361464ecdd1ac0a62436dbb873e2d7ca59deec2e5 done
+#30 exporting config sha256:1e897b6dc06ef830fafeb39cee30aa07eb5a2c486920a6e7b0621cbb5a2b45d4 done
+#30 exporting attestation manifest sha256:c14e82c1f8291987de81c674c642d4a429a1fd38ed474753fc3c7d34087ef95f done
+#30 exporting manifest list sha256:5c4f9edd46b2d0ef0edbb08c14534f78dadbde9bf2bc0abe16407e6da94aed88 done
+#30 naming to docker.io/library/jh-workflow-management-app-migrator:local done
+#30 unpacking to docker.io/library/jh-workflow-management-app-migrator:local done
+#30 DONE 0.0s
+
+#31 [dev] resolving provenance for metadata file
+#31 DONE 0.0s
+
+#32 [migrate] resolving provenance for metadata file
+#32 DONE 0.0s
+
+#33 [app internal] load build definition from Dockerfile
+#33 transferring dockerfile: 3.55kB done
+#33 DONE 0.0s
+
+#34 [app internal] load metadata for mcr.microsoft.com/dotnet/aspnet:10.0.12-noble@sha256:222759b391a1aaf241166672c8f99b2d4ada452e7b5319f3c6e8f265a37b5ad4
+#34 DONE 0.0s
+
+#5 [app internal] load metadata for docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+#5 DONE 0.1s
+
+#4 [app internal] load metadata for mcr.microsoft.com/dotnet/sdk:10.0.401-noble@sha256:e70cdb7f80b0348f5cb85f19a8f670fca061f033d57eed12fa003d58b0e06317
+#4 DONE 0.1s
+
+#35 [app internal] load .dockerignore
+#35 transferring context: 129B done
+#35 DONE 0.0s
+
+#36 [app runtime 1/4] FROM mcr.microsoft.com/dotnet/aspnet:10.0.12-noble@sha256:222759b391a1aaf241166672c8f99b2d4ada452e7b5319f3c6e8f265a37b5ad4
+#36 resolve mcr.microsoft.com/dotnet/aspnet:10.0.12-noble@sha256:222759b391a1aaf241166672c8f99b2d4ada452e7b5319f3c6e8f265a37b5ad4 done
+#36 DONE 0.0s
+
+#9 [app dev 1/5] FROM mcr.microsoft.com/dotnet/sdk:10.0.401-noble@sha256:e70cdb7f80b0348f5cb85f19a8f670fca061f033d57eed12fa003d58b0e06317
+#9 resolve mcr.microsoft.com/dotnet/sdk:10.0.401-noble@sha256:e70cdb7f80b0348f5cb85f19a8f670fca061f033d57eed12fa003d58b0e06317 done
+#9 DONE 0.0s
+
+#11 [app node 1/1] FROM docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+#11 resolve docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 0.0s done
+#11 DONE 0.0s
+
+#37 [app internal] load build context
+#37 transferring context: 283.15kB 0.0s done
+#37 DONE 0.0s
+
+#38 [app frontend-build 1/6] WORKDIR /src/frontend
+#38 CACHED
+
+#39 [app frontend-build 2/6] COPY frontend/package.json frontend/package-lock.json ./
+#39 CACHED
+
+#40 [app frontend-build 3/6] RUN npm ci --no-audit --no-fund
+#40 CACHED
+
+#41 [app frontend-build 4/6] COPY contracts/ /src/contracts/
+#41 CACHED
+
+#42 [app frontend-build 5/6] COPY frontend/ ./
+#42 DONE 0.0s
+
+#43 [app frontend-build 6/6] RUN npm run build
+#43 0.200 
+#43 0.200 > workflow-management-app-frontend@0.1.0 build
+#43 0.200 > tsc -b && vite build
+#43 0.200 
+#43 1.930 vite v8.3.4 building client environment for production...
+#43 1.937 transforming...
+#43 2.066 ✓ 174 modules transformed.
+#43 2.116 rendering chunks...
+#43 2.172 computing gzip size...
+#43 2.177 dist/index.html                   0.39 kB │ gzip:   0.26 kB
+#43 2.177 dist/assets/index-MG91QvtJ.css    2.84 kB │ gzip:   1.05 kB
+#43 2.177 dist/assets/index-D4RGFvcd.js   386.54 kB │ gzip: 119.97 kB
+#43 2.177 
+#43 2.178 ✓ built in 248ms
+#43 DONE 2.2s
+
+#44 [app backend-build  7/10] COPY backend/Notifications/Notifications.csproj backend/Notifications/packages.lock.json backend/Notifications/
+#44 CACHED
+
+#45 [app backend-build  5/10] COPY backend/Application/Application.csproj backend/Application/packages.lock.json backend/Application/
+#45 CACHED
+
+#46 [app backend-build  6/10] COPY backend/Persistence/Persistence.csproj backend/Persistence/packages.lock.json backend/Persistence/
+#46 CACHED
+
+#14 [app dev 4/5] RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx  && mkdir -p /home/dev /cache/nuget /cache/npm  && chmod 1777 /home/dev /cache /cache/nuget /cache/npm
+#14 CACHED
+
+#12 [app dev 2/5] COPY --from=node /usr/local/bin/node /usr/local/bin/node
+#12 CACHED
+
+#13 [app dev 3/5] COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+#13 CACHED
+
+#47 [app runtime 3/4] COPY --from=backend-build /out ./
+#47 CACHED
+
+#48 [app runtime 2/4] WORKDIR /app
+#48 CACHED
+
+#49 [app backend-build  8/10] RUN dotnet restore backend/Api/Api.csproj --locked-mode  && dotnet restore backend/Persistence/Persistence.csproj -r linux-x64  && dotnet tool restore
+#49 CACHED
+
+#50 [app backend-build  4/10] COPY backend/Api/Api.csproj backend/Api/packages.lock.json backend/Api/
+#50 CACHED
+
+#51 [app backend-build 10/10] RUN dotnet publish backend/Api/Api.csproj -c Release --no-restore -o /out
+#51 CACHED
+
+#15 [app dev 5/5] WORKDIR /workspace
+#15 CACHED
+
+#52 [app backend-build  3/10] COPY Directory.Build.props Directory.Packages.props WorkflowApp.sln ./
+#52 CACHED
+
+#19 [app backend-build  1/10] WORKDIR /src
+#19 CACHED
+
+#53 [app backend-build  2/10] COPY .config/ .config/
+#53 CACHED
+
+#54 [app backend-build  9/10] COPY backend/ backend/
+#54 CACHED
+
+#55 [app runtime 4/4] COPY --from=frontend-build /src/frontend/dist ./wwwroot/
+#55 CACHED
+
+#56 [app] exporting to image
+#56 exporting layers done
+#56 exporting manifest sha256:052161dff6a17c5cdc94db8501ffc53b220b5e8925d7f4a5550593c8577d681d done
+#56 exporting config sha256:c457622e8e0f1c9d53661f243ffcbbb0a6792d37a907d555a3c57a66181a8988 done
+#56 exporting attestation manifest sha256:cd9ab261247521ce63d626e010fdad615e5b1942f79e9df31bc4b3cb8c7c2835 done
+#56 exporting manifest list sha256:bf6f7c8f076f571355386e3fb1b8306ecf233af4de335a9977f239f3c2136e41 done
+#56 naming to docker.io/library/jh-workflow-management-app:local done
+#56 unpacking to docker.io/library/jh-workflow-management-app:local done
+#56 DONE 0.0s
+
+#57 [app] resolving provenance for metadata file
+#57 DONE 0.0s
+ app  Built
+ dev  Built
+ migrate  Built

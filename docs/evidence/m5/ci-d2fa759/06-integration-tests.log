@@ -1,0 +1,18 @@
+ Volume "jh-wma-ci_db-data"  Creating
+ Volume "jh-wma-ci_db-data"  Created
+ Container jh-wma-ci-db-1  Creating
+ Container jh-wma-ci-db-1  Created
+ Container jh-wma-ci-db-1  Starting
+ Container jh-wma-ci-db-1  Started
+ Container jh-wma-ci-db-1  Waiting
+ Container jh-wma-ci-db-1  Healthy
+An issue was encountered verifying workloads. For more information, run "dotnet workload update".
+  Persistence -> /workspace/backend/Persistence/bin/Debug/net10.0/WorkflowApp.Persistence.dll
+  Application -> /workspace/backend/Application/bin/Debug/net10.0/WorkflowApp.Application.dll
+  Notifications -> /workspace/backend/Notifications/bin/Debug/net10.0/WorkflowApp.Notifications.dll
+  Api -> /workspace/backend/Api/bin/Debug/net10.0/WorkflowApp.Api.dll
+  Backend.IntegrationTests -> /workspace/tests/integration/Backend.IntegrationTests/bin/Debug/net10.0/WorkflowApp.Backend.IntegrationTests.dll
+Test run for /workspace/tests/integration/Backend.IntegrationTests/bin/Debug/net10.0/WorkflowApp.Backend.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   206, Skipped:     0, Total:   206, Duration: 1 m 13 s - WorkflowApp.Backend.IntegrationTests.dll (net10.0)

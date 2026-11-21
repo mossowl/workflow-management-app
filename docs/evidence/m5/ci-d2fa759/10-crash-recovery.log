@@ -1,0 +1,50 @@
+05:37:30 starting db and migrating
+ Container jh-wma-ci-db-1  Running
+ Container jh-wma-ci-db-1  Waiting
+ Container jh-wma-ci-db-1  Healthy
+ Container jh-wma-ci-db-1  Running
+ Container jh-wma-ci-db-1  Running
+ Container jh-wma-ci-migrate-1  Created
+ Container jh-wma-ci-db-1  Waiting
+ Container jh-wma-ci-db-1  Healthy
+ Container jh-wma-ci-migrate-1  Starting
+ Container jh-wma-ci-migrate-1  Started
+05:37:38 seeding 2000 pending work rows (marker: crash-recovery 20261012T053730Z)
+05:37:38 starting the app (try 1); it begins draining at once
+ Container jh-wma-ci-db-1  Running
+ Container jh-wma-ci-migrate-1  Created
+ Container jh-wma-ci-app-1  Creating
+ Container jh-wma-ci-app-1  Created
+ Container jh-wma-ci-db-1  Waiting
+ Container jh-wma-ci-db-1  Healthy
+ Container jh-wma-ci-migrate-1  Starting
+ Container jh-wma-ci-migrate-1  Started
+ Container jh-wma-ci-migrate-1  Waiting
+ Container jh-wma-ci-migrate-1  Exited
+ Container jh-wma-ci-app-1  Starting
+ Container jh-wma-ci-app-1  Started
+ Container jh-wma-ci-app-1  Killing
+ Container jh-wma-ci-app-1  Killed
+05:37:45 killed the app mid-run: claimed=19 done=301 pending=1680
+05:37:45 restarting the app
+ Container jh-wma-ci-db-1  Running
+ Container jh-wma-ci-migrate-1  Created
+ Container jh-wma-ci-app-1  Created
+ Container jh-wma-ci-db-1  Waiting
+ Container jh-wma-ci-db-1  Healthy
+ Container jh-wma-ci-migrate-1  Starting
+ Container jh-wma-ci-migrate-1  Started
+ Container jh-wma-ci-migrate-1  Waiting
+ Container jh-wma-ci-migrate-1  Exited
+ Container jh-wma-ci-app-1  Starting
+ Container jh-wma-ci-app-1  Started
+ Container jh-wma-ci-migrate-1  Waiting
+ Container jh-wma-ci-app-1  Waiting
+ Container jh-wma-ci-db-1  Waiting
+ Container jh-wma-ci-migrate-1  Exited
+ Container jh-wma-ci-db-1  Healthy
+ Container jh-wma-ci-app-1  Healthy
+05:38:46 drained: done=2000
+05:38:47 rows=2000 notifications=2000 distinct(event,recipient)=2000 failed=0 reclaimed(attempts>1)=19
+05:38:47 tickets md5 before=ded5de3c90b87dbd9a944a2868fb738e after=ded5de3c90b87dbd9a944a2868fb738e
+05:38:47 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged

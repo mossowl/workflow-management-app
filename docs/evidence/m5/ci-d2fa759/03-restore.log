@@ -1,0 +1,21 @@
+ Network jh-wma-ci_default  Creating
+ Network jh-wma-ci_default  Created
+ Volume "jh-wma-ci_nuget-cache"  Creating
+ Volume "jh-wma-ci_nuget-cache"  Created
+ Volume "jh-wma-ci_npm-cache"  Creating
+ Volume "jh-wma-ci_npm-cache"  Created
+An issue was encountered verifying workloads. For more information, run "dotnet workload update".
+  Determining projects to restore...
+  Restored /workspace/backend/Application/Application.csproj (in 17.73 sec).
+  Restored /workspace/backend/Notifications/Notifications.csproj (in 17.73 sec).
+  Restored /workspace/backend/Api/Api.csproj (in 5 ms).
+  Restored /workspace/tests/unit/Backend.UnitTests/Backend.UnitTests.csproj (in 10.39 sec).
+  Restored /workspace/tests/integration/Backend.IntegrationTests/Backend.IntegrationTests.csproj (in 10.37 sec).
+  Restored /workspace/backend/Persistence/Persistence.csproj (in 9.46 sec).
+
+added 228 packages in 7s
+npm notice
+npm notice New major version of npm available! 11.19.0 -> 12.2.0
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+npm notice To update run: npm install -g npm@12.2.0
+npm notice
