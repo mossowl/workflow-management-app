@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The local CI pipeline (U15, R28, KTD18). Run on the host from a clean checkout:
 #   scripts/ci.sh
-# Steps, in order: check the compose caps (scripts/check-compose.sh), build images, restore, lint and typecheck, unit tests (backend and Vitest), integration tests,
+# Steps, in order: check the compose caps (scripts/check-compose.sh), check that committed performance summaries
+# match their raw outputs (performance/summarize.sh --check), build images, restore, lint and typecheck, unit tests (backend and Vitest), integration tests,
 # migration checks, the versioned runtime image, browser and accessibility tests, crash recovery, and a smoke test
 # against a fresh deployment of the versioned image. Each step's output goes to $CI_LOG_DIR/<nn>-<step>.log
 # (default docs/evidence/m5/ci); the run stops at the first failing step.
@@ -130,6 +131,7 @@ smoke_fresh_deployment() {
 }
 
 step compose-check scripts/check-compose.sh
+step generated-evidence performance/summarize.sh --check
 step build-images build_images
 step restore restore
 step lint-typecheck lint_typecheck

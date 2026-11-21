@@ -2,7 +2,9 @@
 // Input on stdin, one JSON document per line:
 //   {"kind":"config","file":...,"config":<docker compose config --format json>}
 //   {"kind":"running","containers":[<docker inspect>...],"cpuBudget":3,"memBudgetBytes":...}
-// Prints "<source>: <problem>" for each violation and exits 1 if there is any.
+// Prints "<source>: <problem>" for each violation and exits 1 if there is any. Messages name the file, service
+// and rule, never the offending value (it could be a misplaced secret); the canary control in check-compose.sh
+// proves it.
 
 // Every key a JH service may use. Anything else is refused, so a new capability needs a deliberate rule change.
 const ALLOWED_SERVICE_KEYS = new Set([
@@ -31,18 +33,18 @@ export function checkConfig(file, config, repoRoot) {
     if (!s.cpus) problems.push(`${at}: no cpus cap`);
     if (!s.mem_limit) problems.push(`${at}: no mem_limit`);
     else if (String(s.memswap_limit) !== String(s.mem_limit)) {
-      problems.push(`${at}: memswap_limit (${s.memswap_limit ?? "unset"}) must equal mem_limit (${s.mem_limit})`);
+      problems.push(`${at}: memswap_limit ${s.memswap_limit === undefined ? "is unset; it" : ""} must equal mem_limit`.replace("  ", " "));
     }
     for (const p of s.ports ?? []) {
-      if (p.host_ip !== "127.0.0.1") problems.push(`${at}: port ${p.published ?? "?"} must bind 127.0.0.1 (binds ${p.host_ip ?? "all interfaces"})`);
+      if (p.host_ip !== "127.0.0.1") problems.push(`${at}: a published port must bind 127.0.0.1`);
     }
     for (const v of s.volumes ?? []) {
       const source = String(v.source ?? "");
       if (source.includes("docker.sock")) problems.push(`${at}: mounts the Docker socket`);
       else if (v.type === "bind" && !(source === repoRoot || source.startsWith(`${repoRoot}/`))) {
-        problems.push(`${at}: bind mount ${source} is outside the repo`);
+        problems.push(`${at}: a bind mount is outside the repo`);
       }
-      else if (v.type !== "bind" && v.type !== "volume") problems.push(`${at}: volume type ${v.type} is not allowed`);
+      else if (v.type !== "bind" && v.type !== "volume") problems.push(`${at}: a mount type other than bind or volume is not allowed`);
     }
   }
   for (const [name, v] of Object.entries(config.volumes ?? {})) {
@@ -51,11 +53,11 @@ export function checkConfig(file, config, repoRoot) {
     if (opts.type === "bind" || opts.type === "none" || /\bbind\b/.test(String(opts.o ?? ""))) {
       problems.push(`${file}: volume ${name} uses bind-type driver_opts (a host path behind a named volume)`);
     }
-    if (v.driver && v.driver !== "local") problems.push(`${file}: volume ${name} uses driver ${v.driver}`);
+    if (v.driver && v.driver !== "local") problems.push(`${file}: volume ${name} uses a driver other than local`);
   }
   for (const [name, n] of Object.entries(config.networks ?? {})) {
     if ((n.labels ?? {})["jobs.team"] !== "jh") problems.push(`${file}: network ${name} unlabeled`);
-    if (n.driver === "host" || n.driver === "none") problems.push(`${file}: network ${name} uses driver ${n.driver}`);
+    if (n.driver === "host" || n.driver === "none") problems.push(`${file}: network ${name} uses the host or none driver`);
   }
   return problems;
 }
@@ -68,12 +70,20 @@ export function checkRunning({ containers, cpuBudget, memBudgetBytes }) {
     const h = c.HostConfig;
     if (!h.NanoCpus) problems.push(`running: ${c.Name} has no CPU cap`);
     if (!h.Memory) problems.push(`running: ${c.Name} has no memory cap`);
-    else if (h.MemorySwap !== h.Memory) problems.push(`running: ${c.Name} can swap past its cap (MemorySwap ${h.MemorySwap}, Memory ${h.Memory})`);
+    else if (h.MemorySwap !== h.Memory) problems.push(`running: ${c.Name} can swap past its cap (MemorySwap differs from Memory)`);
+    // Limit hits since the container's cgroup was created. A restart makes a new cgroup and resets the counters,
+    // so a clean memory.events also needs RestartCount 0 and no OOM kill.
+    const events = Object.fromEntries(String(c.MemoryEvents ?? "").split("\n").filter(Boolean).map((l) => l.split(" ")).map(([k, v]) => [k, Number(v)]));
+    if (c.MemoryEvents === undefined) problems.push(`running: ${c.Name} memory.events could not be read`);
+    else for (const key of ["max", "oom", "oom_kill"]) if (events[key] > 0) problems.push(`running: ${c.Name} hit its memory limit (memory.events ${key} > 0)`);
+    if (c.RestartCount > 0) problems.push(`running: ${c.Name} has restarted, so its memory.events were reset`);
+    if (c.State?.OOMKilled) problems.push(`running: ${c.Name} was OOM-killed`);
     cpus += h.NanoCpus / 1e9;
     memory += h.Memory;
   }
   const gib = (b) => (b / 2 ** 30).toFixed(2);
-  const total = `${containers.length} JH containers: ${cpus.toFixed(2)} CPUs, ${gib(memory)} GiB (budget ${cpuBudget} CPUs, ${gib(memBudgetBytes)} GiB)`;
+  const total = `${containers.length} JH containers: ${cpus.toFixed(2)} CPUs, ${gib(memory)} GiB (budget ${cpuBudget} CPUs, ${gib(memBudgetBytes)} GiB); `
+    + "every container capped, swap equal to memory, memory.events max/oom/oom_kill 0, no restarts, no OOM kills";
   if (cpus > cpuBudget + 1e-9) problems.push(`running: CPU caps total ${cpus.toFixed(2)}, over the ${cpuBudget} budget; ${total}`);
   if (memory > memBudgetBytes) problems.push(`running: memory caps total ${gib(memory)} GiB, over the ${gib(memBudgetBytes)} GiB budget; ${total}`);
   return { problems, total };

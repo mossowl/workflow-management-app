@@ -18,6 +18,7 @@ RUN="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="performance/results/$RUN"
 mkdir -p "$OUT"
 
+seconds() { local v=$1; case "$v" in *m) echo $(( ${v%m} * 60 ));; *s) echo "${v%s}";; *) echo "$v";; esac; }
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/run.log"; }
 perf() { WMA_PORT="$PORT" WMA_QUERY_COUNT=true docker compose -p "$PROJECT" -f deploy/compose.deploy.yaml --env-file deploy/.env "$@"; }
 cleanup() { [ "${PERF_KEEP:-0}" = 1 ] || perf --profile perf down -v >/dev/null 2>&1 || true; }
@@ -76,12 +77,17 @@ for rep in $(seq 1 "$REPS"); do
   sampler=$!
   # The track budget, judged on the running stack while k6 runs. Recorded, not enforced here: a measurement over
   # budget is reported as such (docs/results).
+  # Two snapshots: after warm-up starts, and 10 s before the end, while k6 still runs (its cgroup, and so its
+  # memory.events, are gone once it exits). Together they cover limit hits for the whole repetition.
   (sleep 30; scripts/check-compose.sh --running) > "$REP_DIR/footprint.txt" 2>&1 &
+  (sleep "$(( $(seconds "${WARMUP:-1m}") + $(seconds "${DURATION:-5m}") - 10 ))"; scripts/check-compose.sh --running) > "$REP_DIR/footprint-end.txt" 2>&1 &
+  footprint_end=$!
   perf --profile perf run --rm -T -e OUT_DIR="/perf/results/$RUN/rep$rep" -e WARMUP="${WARMUP:-1m}" -e DURATION="${DURATION:-5m}" k6 \
     run --out "csv=/perf/results/$RUN/rep$rep/raw.csv.gz" /perf/k6/list-detail.js > "$REP_DIR/k6.log" 2>&1 || {
     kill "$sampler"; log "repetition $rep: k6 failed (see $REP_DIR/k6.log)"; exit 1; }
   kill "$sampler"; wait "$sampler" 2>/dev/null || true
-  log "repetition $rep: done"
+  wait "$footprint_end" || true
+  log "repetition $rep: done; footprint: $(tail -1 "$REP_DIR/footprint-end.txt")"
   sed -n '/^endpoint/,/^$/p' "$REP_DIR/k6.log" | tee -a "$OUT/run.log"
 done
 

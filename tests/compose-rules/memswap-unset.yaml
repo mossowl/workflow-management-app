@@ -1,5 +1,5 @@
 # Negative control for scripts/check-compose.sh.
-# expect: memswap_limit (unset) must equal mem_limit
+# expect: memswap_limit is unset; it must equal mem_limit
 services:
   s:
     image: busybox
