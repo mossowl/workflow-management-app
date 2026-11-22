@@ -1,5 +1,5 @@
-The migrate service ran before the app started (up --wait) and again before 'run app seed' (depends_on); this is the second run's output.
-Failed executing DbCommand (18ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+migrate, first run (before the app started):
+Failed executing DbCommand (17ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
 SELECT "MigrationId", "ProductVersion"
 FROM "__EFMigrationsHistory"
 ORDER BY "MigrationId";
@@ -16,10 +16,7 @@ Acquiring an exclusive lock for migration application. See https://aka.ms/efcore
 Applying migration '20261012022519_NotificationIndexes'.
 Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.
 Done.
-Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.
-No migrations were applied. The database is already up to date.
-Done.
-migrate exit code: 0
+exit code: 0
 
 Applied migrations, from __EFMigrationsHistory:
 20261011215759_InitialSchema|10.0.12
@@ -28,6 +25,3 @@ Applied migrations, from __EFMigrationsHistory:
 20261011231422_M2Baseline|10.0.12
 20261011233821_TicketListIndexes|10.0.12
 20261012022519_NotificationIndexes|10.0.12
- Container jh-wma-deploy-migrate-1  Started
- Container jh-wma-deploy-migrate-1  Exited
- Container jh-wma-deploy-migrate-1  Exited

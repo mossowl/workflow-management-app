@@ -1,24 +1,23 @@
-health: ready                      200 GET /health/ready  request-id 0HNP86V0OQJRE:00000001
-ada: anti-forgery token            204 GET /api/session/antiforgery  request-id 0HNP86V0OQJRE:00000002
-ada: sign in                       200 POST /api/session  request-id 0HNP86V0OQJRE:00000003
-ada: refresh anti-forgery token    204 GET /api/session/antiforgery  request-id 0HNP86V0OQJRE:00000004
-ada: organizations                 200 GET /api/organizations  request-id 0HNP86V0OQJRE:00000005
-ada: members                       200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/members  request-id 0HNP86V0OQJRE:00000006
-ada: create ticket, assign Ben     201 POST /api/organizations/0199a000-0000-7000-8000-000000000001/tickets  request-id 0HNP86V0OQJRE:00000007
-ada: comment                       201 POST /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f26-73ed-72ac-a269-b018d7988bdd/comments  request-id 0HNP86V0OQJRE:00000008
-ben: anti-forgery token            204 GET /api/session/antiforgery  request-id 0HNP86V0OQJRE:00000009
-ben: sign in                       200 POST /api/session  request-id 0HNP86V0OQJRE:0000000A
-ben: refresh anti-forgery token    204 GET /api/session/antiforgery  request-id 0HNP86V0OQJRE:0000000B
-ben: open ticket                   200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f26-73ed-72ac-a269-b018d7988bdd  request-id 0HNP86V0OQJRE:0000000C
-ben: start progress                200 PATCH /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f26-73ed-72ac-a269-b018d7988bdd  request-id 0HNP86V0OQJRE:0000000D
-ben: resolve                       200 PATCH /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f26-73ed-72ac-a269-b018d7988bdd  request-id 0HNP86V0OQJRE:0000000E
-ben: notifications                 200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/notifications  request-id 0HNP86V0OQJRE:0000000F
-ben: notifications                 200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/notifications  request-id 0HNP86V0OQJRE:00000010
-ben: notifications                 200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/notifications  request-id 0HNP86V0OQJRE:00000011
-ben: read notification             204 POST /api/organizations/0199a000-0000-7000-8000-000000000001/notifications/01a12f26-7bc0-70e8-b9d2-4c7171ec2223/read  request-id 0HNP86V0OQJRE:00000012
-ada: sign out                      204 DELETE /api/session  request-id 0HNP86V0OQJRE:00000013
-ada: session is gone               401 GET /api/session  request-id 0HNP86V0OQJRE:00000014
-ben: sign out                      204 DELETE /api/session  request-id 0HNP86V0OQJRE:00000015
-ben: session is gone               401 GET /api/session  request-id 0HNP86V0OQJRE:00000016
-SMOKE PASS: ticket 01a12f26-73ed-72ac-a269-b018d7988bdd went from sign-in to resolved, notification read
+health: ready                      200 GET /health/ready  request-id 0HNP88N37696A:00000001
+ada: anti-forgery token            204 GET /api/session/antiforgery  request-id 0HNP88N37696A:00000002
+ada: sign in                       200 POST /api/session  request-id 0HNP88N37696A:00000003
+ada: refresh anti-forgery token    204 GET /api/session/antiforgery  request-id 0HNP88N37696A:00000004
+ada: organizations                 200 GET /api/organizations  request-id 0HNP88N37696A:00000005
+ada: members                       200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/members  request-id 0HNP88N37696A:00000006
+ada: create ticket, assign Ben     201 POST /api/organizations/0199a000-0000-7000-8000-000000000001/tickets  request-id 0HNP88N37696A:00000007
+ada: comment                       201 POST /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f82-5035-76ee-ac1d-e420b5f04b73/comments  request-id 0HNP88N37696A:00000008
+ben: anti-forgery token            204 GET /api/session/antiforgery  request-id 0HNP88N37696A:00000009
+ben: sign in                       200 POST /api/session  request-id 0HNP88N37696A:0000000A
+ben: refresh anti-forgery token    204 GET /api/session/antiforgery  request-id 0HNP88N37696A:0000000B
+ben: open ticket                   200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f82-5035-76ee-ac1d-e420b5f04b73  request-id 0HNP88N37696A:0000000C
+ben: start progress                200 PATCH /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f82-5035-76ee-ac1d-e420b5f04b73  request-id 0HNP88N37696A:0000000D
+ben: resolve                       200 PATCH /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f82-5035-76ee-ac1d-e420b5f04b73  request-id 0HNP88N37696A:0000000E
+ben: notifications                 200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/notifications  request-id 0HNP88N37696A:0000000F
+ben: notifications                 200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/notifications  request-id 0HNP88N37696A:00000010
+ben: read notification             204 POST /api/organizations/0199a000-0000-7000-8000-000000000001/notifications/01a12f82-53b5-7d50-9c0b-d7f2d57d48e7/read  request-id 0HNP88N37696A:00000011
+ada: sign out                      204 DELETE /api/session  request-id 0HNP88N37696A:00000012
+ada: session is gone               401 GET /api/session  request-id 0HNP88N37696A:00000013
+ben: sign out                      204 DELETE /api/session  request-id 0HNP88N37696A:00000014
+ben: session is gone               401 GET /api/session  request-id 0HNP88N37696A:00000015
+SMOKE PASS: ticket 01a12f82-5035-76ee-ac1d-e420b5f04b73 went from sign-in to resolved, notification read
 smoke exit=0
