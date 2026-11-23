@@ -14,7 +14,7 @@ generates that file from the run's raw outputs, and CI checks it against them.
 | Image | `workflow-management-app:0.1.0-adde98a5c787` (CI at `adde98a`), Release build, production frontend |
 | Host | Linux 6.8.0-138-generic, Intel Core i5-12400 (12 CPUs), 23.3 GiB RAM, Docker 29.1.3 |
 | Caps as Docker applied them | app 1 CPU / 1 GiB, db 0.5 / 768 MiB, proxy 0.5 / 256 MiB, k6 1 / 1 GiB. MemorySwap equal to Memory for every container (no swap). |
-| Track budget during the run | 3.00 CPUs, 3.00 GiB (4.25 GiB during time-to-usable) of the 3 CPU / 5 GiB budget. Checked twice per repetition by `scripts/check-compose.sh --running`: memory.events `max`, `oom` and `oom_kill` 0, no restarts, no OOM kills. |
+| Track budget during the run | 3.00 CPUs, 3.00 GiB (4.00 GiB during time-to-usable) of the 3 CPU / 5 GiB budget. Checked twice per repetition by `scripts/check-compose.sh --running`: memory.events `max`, `oom` and `oom_kill` 0, no restarts, no OOM kills. |
 | Dataset | `seed --perf 10000`: 10,000 tickets, 6,000 comments, 23,500 activity events. Fixed seed; seeding took 6 s. |
 | Workload | k6 2.0.0, 20 sessions over the five demo users. Each iteration: list, list page 2, list filtered by status, detail, then a 1 s pause. Plus 1 comment/s (each commenting session fetches its open tickets once). All through the TLS proxy. |
 | Phases | 1 min warm-up (not reported), then 5 min measured; 3 repetitions; cache warm. |
