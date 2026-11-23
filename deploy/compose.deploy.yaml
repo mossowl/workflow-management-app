@@ -10,8 +10,7 @@ x-labels: &labels
 
 x-host-user: &host-user "${UID:-1000}:${GID:-1000}"
 
-# Every service sets cpus, mem_limit and memswap_limit equal to mem_limit: with mem_limit alone Docker allows twice
-# the memory as swap, so a service could exceed its cap unnoticed. scripts/check-compose.sh enforces this.
+# Caps as in compose.yaml: cpus, mem_limit, and memswap_limit equal to it (docs/decisions/0004-compose-guardrails.md).
 
 services:
   db:

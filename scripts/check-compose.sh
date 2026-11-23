@@ -65,11 +65,15 @@ c() { # <name> <nanocpus> <memory> <memoryswap> [memory.events] [restarts] [oomk
   printf '{"Name":"/%s","HostConfig":{"NanoCpus":%s,"Memory":%s,"MemorySwap":%s},"MemoryEvents":"%s","RestartCount":%s,"State":{"OOMKilled":%s}}' \
     "$1" "$2" "$3" "$4" "${5:-low 0\\nhigh 0\\nmax 0\\noom 0\\noom_kill 0}" "${6:-0}" "${7:-false}"
 }
-synthetic() { # <id> <expected message or PASS> <containers JSON>; budgets fixed at 3 CPUs / 5 GiB
-  printf '{"kind":"running","control":{"id":"running/%s","expect":"%s"},"cpuBudget":3,"memBudgetBytes":%s,"containers":%s}\n' \
-    "$1" "$2" $((5 * G)) "$3"
-}
+# The synthetic stacks carry their own budget, independent of CHECK_CPU_BUDGET/CHECK_MEM_BUDGET_GIB, so the controls
+# test the rule the same way whatever budget the real check uses. Their containers are sized against these.
 G=$((1024 * 1024 * 1024))
+SYNTHETIC_CPU_BUDGET=3
+SYNTHETIC_MEM_BUDGET_BYTES=$((5 * G))
+synthetic() { # <id> <expected message or PASS> <containers JSON>
+  printf '{"kind":"running","control":{"id":"running/%s","expect":"%s"},"cpuBudget":%s,"memBudgetBytes":%s,"containers":%s}\n' \
+    "$1" "$2" "$SYNTHETIC_CPU_BUDGET" "$SYNTHETIC_MEM_BUDGET_BYTES" "$3"
+}
 
 {
   # 2. The controls: one rendered fixture per rule, a compliant one, the canary, and synthetic running stacks.

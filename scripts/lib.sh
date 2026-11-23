@@ -11,3 +11,17 @@ jh_run() {
   docker run --rm --label jobs.team=jh --label jobs.repo=workflow-management-app \
     --cpus "$cpus" --memory "$memory" --memory-swap "$memory" --user "$(id -u):$(id -g)" "$@"
 }
+
+# The deployment-shaped stacks (deploy/compose.deploy.yaml): compose project and the proxy's port on 127.0.0.1.
+DEPLOY_PROJECT=jh-wma-deploy DEPLOY_PORT=8443
+RESTORE_PROJECT=jh-wma-restore RESTORE_PORT=8444
+CI_DEPLOY_PROJECT=jh-wma-ci-deploy CI_DEPLOY_PORT=8445
+PERF_PROJECT=jh-wma-perf PERF_PORT=8446
+
+# One browser-test runner at a time on the shared e2e database
+# (docs/solutions/workflow-issues/one-playwright-runner-at-a-time-on-the-shared-e2e-database.md).
+e2e_runner_active() { docker ps -q --filter label=jobs.team=jh --filter label=com.docker.compose.service=e2e | grep -q .; }
+
+# footprint_snapshot <delay in s> <file>: in the background, judge the running JH stack after the delay
+# (scripts/check-compose.sh --running). $! is its PID.
+footprint_snapshot() { (sleep "$1"; scripts/check-compose.sh --running) > "$2" 2>&1 & }

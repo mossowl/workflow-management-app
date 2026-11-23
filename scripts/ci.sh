@@ -13,12 +13,11 @@
 # Needs only Docker and git on the host. .github/workflows/ci.yml runs this script; it is committed, never executed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/lib.sh
 
 LOG_DIR="${CI_LOG_DIR:-docs/evidence/m5/ci}"
 export COMPOSE_PROJECT_NAME=jh-wma-ci
-DEPLOY_PROJECT=jh-wma-ci-deploy
 export APP_PORT=8281          # the ci project's own app port, clear of the development stack's 8280
-DEPLOY_PORT=8445
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 die() { log "$*" >&2; exit 1; }
@@ -30,7 +29,7 @@ SHA="$(git rev-parse --short=12 HEAD)"
 TAG="$VERSION-$SHA"
 
 # One driver per shared stack (docs/solutions/workflow-issues/one-playwright-runner-at-a-time-on-the-shared-e2e-database.md).
-if docker ps -q --filter label=jobs.team=jh --filter label=com.docker.compose.service=e2e | grep -q .; then
+if e2e_runner_active; then
   die "another JH e2e run is active; aborting"
 fi
 if docker ps -q --filter label=jobs.team=jh --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" | grep -q .; then
@@ -51,9 +50,9 @@ new_env() {
   log "generated $file with throwaway credentials"
 }
 new_env .env "APP_PORT=$APP_PORT"
-new_env deploy/.env "WMA_PORT=$DEPLOY_PORT"
+new_env deploy/.env "WMA_PORT=$CI_DEPLOY_PORT"
 
-deploy() { WMA_TAG="$TAG" WMA_PORT="$DEPLOY_PORT" docker compose -p "$DEPLOY_PROJECT" -f deploy/compose.deploy.yaml --env-file deploy/.env "$@"; }
+deploy() { WMA_TAG="$TAG" WMA_PORT="$CI_DEPLOY_PORT" docker compose -p "$CI_DEPLOY_PROJECT" -f deploy/compose.deploy.yaml --env-file deploy/.env "$@"; }
 cleanup() {
   local status=$?
   if [ "${CI_KEEP:-0}" != 1 ]; then
@@ -93,6 +92,12 @@ step() {
 
 dev() { docker compose run --rm -T dev bash -c "$1"; }
 
+# Tests of the deployment scripts' own logic (the smoke client's per-user cookie jar).
+script_tests() {
+  jh_run 0.5 256m -v "$PWD/deploy/cookie-jar.mjs:/t/cookie-jar.mjs:ro" -v "$PWD/deploy/cookie-jar.test.mjs:/t/cookie-jar.test.mjs:ro" \
+    "$NODE_IMAGE" node --test /t/cookie-jar.test.mjs
+}
+
 build_images() { docker compose build dev migrate app; }
 restore() { dev 'dotnet restore WorkflowApp.sln --locked-mode && npm --prefix frontend ci --no-audit --no-fund'; }
 lint_typecheck() { dev 'npm --prefix frontend run lint && npm --prefix frontend run typecheck && dotnet build WorkflowApp.sln -warnaserror --no-restore'; }
@@ -109,14 +114,13 @@ versioned_image() {
   docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}' | grep -E "^workflow-management-app(-migrator)?:$TAG "
 }
 browser_tests() {
-  if docker ps -q --filter label=jobs.team=jh --filter label=com.docker.compose.service=e2e | grep -q .; then
-    echo "another JH e2e run is active"; return 1
-  fi
+  # Checked again here: the steps before this one take minutes.
+  if e2e_runner_active; then echo "another JH e2e run is active"; return 1; fi
   rm -rf tests/e2e/test-results
   docker compose --profile e2e up -d --wait app-e2e app-short-session
   # The heaviest moment of the run: the whole JH stack's caps must stay within the track budget (checked once the
   # runner is up; the result is in this step's log and fails the step).
-  (sleep 30; scripts/check-compose.sh --running) > "$LOG_DIR/browser-footprint.txt" 2>&1 &
+  footprint_snapshot 30 "$LOG_DIR/browser-footprint.txt"
   local footprint=$!
   docker compose --profile e2e run --rm -T e2e
   wait "$footprint" || { cat "$LOG_DIR/browser-footprint.txt"; return 1; }
@@ -128,12 +132,13 @@ smoke_fresh_deployment() {
   deploy down -v
   deploy up -d --wait
   deploy run --rm -T app seed
-  deploy/smoke.sh "https://127.0.0.1:$DEPLOY_PORT"
+  deploy/smoke.sh "https://127.0.0.1:$CI_DEPLOY_PORT"
   deploy down -v
 }
 
 step compose-check scripts/check-compose.sh
 step generated-evidence performance/summarize.sh --check
+step script-tests script_tests
 step build-images build_images
 step restore restore
 step lint-typecheck lint_typecheck

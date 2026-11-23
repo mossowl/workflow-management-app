@@ -6,8 +6,9 @@
 # Also writes <dump>.counts (row counts, no data) for deploy/restore.sh to compare against.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/lib.sh
 
-PROJECT="${1:-jh-wma-deploy}"
+PROJECT="${1:-$DEPLOY_PROJECT}"
 DB="$(docker ps -q --filter label=jobs.team=jh --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.service=db)"
 [ -n "$DB" ] || { echo "no running db for project $PROJECT" >&2; exit 1; }
 

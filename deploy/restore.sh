@@ -7,13 +7,14 @@
 # inspection; remove it with: docker compose -p <project> -f deploy/compose.deploy.yaml --env-file deploy/.env down -v
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/lib.sh
 
 DUMP="${1:?usage: deploy/restore.sh <dump> [project] [port]}"
-PROJECT="${2:-jh-wma-restore}"
-PORT="${3:-8444}"
+PROJECT="${2:-$RESTORE_PROJECT}"
+PORT="${3:-$RESTORE_PORT}"
 : "${WMA_TAG:?set WMA_TAG to the versioned image tag}"
 [ -f "$DUMP" ] && [ -f "$DUMP.counts" ] || { echo "missing $DUMP or $DUMP.counts" >&2; exit 1; }
-[ "$PROJECT" != "jh-wma-deploy" ] || { echo "refusing to restore over the deployment itself" >&2; exit 1; }
+[ "$PROJECT" != "$DEPLOY_PROJECT" ] || { echo "refusing to restore over the deployment itself" >&2; exit 1; }
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 compose() { WMA_PORT="$PORT" docker compose -p "$PROJECT" -f deploy/compose.deploy.yaml --env-file deploy/.env "$@"; }

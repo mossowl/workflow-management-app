@@ -24,5 +24,5 @@ if [ -z "$PROXY" ] || [ "$(wc -l <<< "$PROXY")" -ne 1 ]; then
 fi
 CA="$(docker exec "$PROXY" cat /tmp/caddy/data/caddy/pki/authorities/local/root.crt)"
 
-jh_run 0.5 256m --network "container:$PROXY" -e SMOKE_CA="$CA" -v "$PWD/deploy/smoke.mjs:/smoke/smoke.mjs:ro" \
+jh_run 0.5 256m --network "container:$PROXY" -e SMOKE_CA="$CA" -v "$PWD/deploy/smoke.mjs:/smoke/smoke.mjs:ro" -v "$PWD/deploy/cookie-jar.mjs:/smoke/cookie-jar.mjs:ro" \
   "$NODE_IMAGE" node /smoke/smoke.mjs

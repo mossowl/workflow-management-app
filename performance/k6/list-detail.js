@@ -7,8 +7,10 @@ import { Counter, Trend } from "k6/metrics";
 const BASE = __ENV.BASE_URL;
 const OUT = __ENV.OUT_DIR;
 const PASSWORD = "Demo-pass-1"; // documented demo account (seed/README.md), not a secret
-const WARMUP = __ENV.WARMUP ?? "1m";
-const DURATION = __ENV.DURATION ?? "5m";
+// Set by performance/run.sh, which owns the phase lengths.
+const WARMUP = __ENV.WARMUP;
+const DURATION = __ENV.DURATION;
+if (!WARMUP || !DURATION) throw new Error("WARMUP and DURATION must be set (performance/run.sh sets them)");
 // Sessions are spread over the five demo users; each user sees only their organizations' tickets.
 const USERS = ["ada", "ben", "cy", "gus", "hana"];
 const STATUSES = ["open", "in_progress", "resolved"];

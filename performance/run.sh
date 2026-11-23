@@ -13,8 +13,11 @@ source scripts/lib.sh
 : "${WMA_TAG:?set WMA_TAG to the versioned image tag}"
 REPS="${1:-3}"
 TICKETS="${PERF_TICKETS:-10000}"
-PROJECT=jh-wma-perf
-PORT=8446
+PROJECT=$PERF_PROJECT
+PORT=$PERF_PORT
+# The measurement phases; list-detail.js takes them from here.
+WARMUP="${WARMUP:-1m}"
+DURATION="${DURATION:-5m}"
 RUN="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="performance/results/$RUN"
 mkdir -p "$OUT"
@@ -50,7 +53,11 @@ docker exec "$DB" psql -U postgres -d workflow -Atq -c "ANALYZE" >/dev/null
   echo "k6: $(perf --profile perf run --rm -T k6 version 2>/dev/null | head -1)"
   echo "caps as Docker applied them (NanoCpus, Memory and MemorySwap in bytes; MemorySwap = Memory means no swap):"
   docker inspect $(perf ps -q) --format '  {{.Name}} cpus={{.HostConfig.NanoCpus}} mem={{.HostConfig.Memory}} memswap={{.HostConfig.MemorySwap}}'
-  echo "  k6 cpus=1 mem=1g memswap=1g (compose k6 service; run containers are checked below as they start)"
+  # k6 runs only during each repetition, so its caps come from the rendered compose file (and the footprint
+  # snapshots below see the running container).
+  echo "  $(perf --profile perf config --format json | jh_run 0.25 128m -i "$NODE_IMAGE" node -e '
+    const s = JSON.parse(require("fs").readFileSync(0, "utf8")).services.k6;
+    console.log(`k6 (rendered compose) cpus=${s.cpus} mem=${s.mem_limit} memswap=${s.memswap_limit}`);')"
   echo "dataset: seed --perf $TICKETS (fixed seed); rows: $(docker exec -i "$DB" psql -U postgres -d workflow -Atq < deploy/counts.sql)"
   echo "request mix per session iteration: list, list page 2 (cursor), list filtered by status, detail; then 1 s pause"
   echo "plus 1 comment/s from Ada during the measurement (notification work for the queue-age sample)"
@@ -79,10 +86,10 @@ for rep in $(seq 1 "$REPS"); do
   # budget is reported as such (docs/results).
   # Two snapshots: after warm-up starts, and 10 s before the end, while k6 still runs (its cgroup, and so its
   # memory.events, are gone once it exits). Together they cover limit hits for the whole repetition.
-  (sleep 30; scripts/check-compose.sh --running) > "$REP_DIR/footprint.txt" 2>&1 &
-  (sleep "$(( $(seconds "${WARMUP:-1m}") + $(seconds "${DURATION:-5m}") - 10 ))"; scripts/check-compose.sh --running) > "$REP_DIR/footprint-end.txt" 2>&1 &
+  footprint_snapshot 30 "$REP_DIR/footprint.txt"
+  footprint_snapshot "$(( $(seconds "$WARMUP") + $(seconds "$DURATION") - 10 ))" "$REP_DIR/footprint-end.txt"
   footprint_end=$!
-  perf --profile perf run --rm -T -e OUT_DIR="/perf/results/$RUN/rep$rep" -e WARMUP="${WARMUP:-1m}" -e DURATION="${DURATION:-5m}" k6 \
+  perf --profile perf run --rm -T -e OUT_DIR="/perf/results/$RUN/rep$rep" -e WARMUP="$WARMUP" -e DURATION="$DURATION" k6 \
     run --out "csv=/perf/results/$RUN/rep$rep/raw.csv.gz" /perf/k6/list-detail.js > "$REP_DIR/k6.log" 2>&1 || {
     kill "$sampler"; log "repetition $rep: k6 failed (see $REP_DIR/k6.log)"; exit 1; }
   kill "$sampler"; wait "$sampler" 2>/dev/null || true
@@ -95,7 +102,7 @@ done
 # browser reaches https://localhost:8443 like a local user. 10 samples per width, after the k6 runs.
 log "time to usable content: 10 samples at 1280 and 375 px"
 PROXY="$(perf ps -q proxy)"
-(sleep 3; scripts/check-compose.sh --running) > "$OUT/time-to-usable-footprint.txt" 2>&1 &
+footprint_snapshot 3 "$OUT/time-to-usable-footprint.txt"
 jh_run 1 2g --network "container:$PROXY" -v "$PWD:/workspace" -w /workspace/tests/e2e \
   -e HOME=/tmp -e NODE_PATH=/workspace/tests/e2e/node_modules -e BASE_URL=https://localhost:8443 \
   -e TTU_OUT="/workspace/$OUT/time-to-usable" -e TTU_SAMPLES=10 \

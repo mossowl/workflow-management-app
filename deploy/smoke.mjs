@@ -3,15 +3,14 @@
 // proxy's local CA. Prints each step with its status and request ID; exits 1 at the first failure.
 import https from "node:https";
 import { randomUUID } from "node:crypto";
+import { CookieJar } from "./cookie-jar.mjs";
 
 const PORT = 8443;
 const PASSWORD = "Demo-pass-1"; // documented demo account (seed/README.md), not a secret
 const ca = process.env.SMOKE_CA;
 if (!ca) throw new Error("SMOKE_CA is not set");
 
-const jars = { anon: new Map(), ada: new Map(), ben: new Map() };
-// Per user: the names of the cookies the server last set with the Secure attribute.
-const secureCookies = { anon: new Set(), ada: new Set(), ben: new Set() };
+const jars = { anon: new CookieJar(), ada: new CookieJar(), ben: new CookieJar() };
 
 function fail(message) {
   console.error(`FAIL: ${message}`);
@@ -20,7 +19,7 @@ function fail(message) {
 
 function request(who, method, path, body, headers = {}) {
   const jar = jars[who];
-  const cookie = [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
+  const cookie = jar.header();
   const payload = body === undefined ? undefined : JSON.stringify(body);
   return new Promise((resolve, reject) => {
     const req = https.request(
@@ -34,7 +33,7 @@ function request(who, method, path, body, headers = {}) {
         headers: {
           Host: `localhost:${PORT}`,
           ...(cookie ? { Cookie: cookie } : {}),
-          ...(jar.has("XSRF-TOKEN") ? { "X-XSRF-TOKEN": decodeURIComponent(jar.get("XSRF-TOKEN")) } : {}),
+          ...(jar.get("XSRF-TOKEN") ? { "X-XSRF-TOKEN": decodeURIComponent(jar.get("XSRF-TOKEN")) } : {}),
           ...(payload ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) } : {}),
           ...headers,
         },
@@ -44,15 +43,7 @@ function request(who, method, path, body, headers = {}) {
         res.setEncoding("utf8");
         res.on("data", (chunk) => (text += chunk));
         res.on("end", () => {
-          for (const line of res.headers["set-cookie"] ?? []) {
-            const [pair, ...attributes] = line.split(";");
-            const [name, value] = [pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)];
-            const expired = attributes.some((a) => /^\s*expires=Thu, 01 Jan 1970/i.test(a)) || value === "";
-            if (expired) jar.delete(name);
-            else jar.set(name, value);
-            if (attributes.some((a) => a.trim().toLowerCase() === "secure")) secureCookies[who].add(name);
-            else secureCookies[who].delete(name);
-          }
+          jar.record(res.headers["set-cookie"]);
           const json = (res.headers["content-type"] ?? "").includes("json");
           resolve({ status: res.statusCode, requestId: res.headers["x-request-id"], text, json });
         });
@@ -76,9 +67,8 @@ async function signIn(who) {
   await step(who, `${who}: sign in`, 200, "POST", "/api/session", { userName: who, password: PASSWORD });
   await step(who, `${who}: refresh anti-forgery token`, 204, "GET", "/api/session/antiforgery");
   // The deployment keeps the default cookie policy, Always (never SameAsRequest).
-  for (const name of ["wma_session", "XSRF-TOKEN"]) {
-    if (!secureCookies[who].has(name)) fail(`${who}'s cookie ${name} is not Secure`);
-  }
+  const notSecure = jars[who].notSecure(["wma_session", "XSRF-TOKEN"]);
+  if (notSecure.length) fail(`${who}'s cookies are not Secure: ${notSecure.join(", ")}`);
 }
 
 const key = () => randomUUID().replaceAll("-", "");

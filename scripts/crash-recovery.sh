@@ -9,6 +9,7 @@
 # over, and the ticket rows unchanged. It leaves the marker tickets behind; reset the database afterwards.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/lib.sh
 
 ROWS="${1:-2000}"
 MARKER="crash-recovery $(date -u +%Y%m%dT%H%M%SZ)"
@@ -17,7 +18,7 @@ log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 sql() { docker compose exec -T db psql -U postgres -d workflow -v ON_ERROR_STOP=1 -Atq -c "$1"; }
 
 # One stack, one driver: a browser run resets the database under us (docs/solutions, one Playwright runner).
-if docker ps -q --filter label=jobs.team=jh --filter label=com.docker.compose.service=e2e | grep -q .; then
+if e2e_runner_active; then
   log "another JH e2e run is active; aborting" >&2
   exit 1
 fi
