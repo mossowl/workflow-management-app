@@ -7,12 +7,20 @@
 # (SIGKILL) mid-run while it holds claims, start it again, wait for the backlog to drain (killed claims expire after
 # 60 s), then assert exactly one notification per (event, recipient), nothing failed, at least one killed claim taken
 # over, and the ticket rows unchanged. It leaves the marker tickets behind; reset the database afterwards.
+#
+# At the kill it also checks that one worker held at most one batch of claims (BATCH, the worker's BatchSize). On any
+# failure it saves diagnostics to $CRASH_DIAG_DIR (default .diagnostics/crash-recovery-<UTC time>/, git-ignored):
+# the work rows grouped by state, attempts and claim, the last rows the worker touched, the app's logs (all of them,
+# and the warning and error lines), and the database's sessions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib.sh
 
 ROWS="${1:-2000}"
-MARKER="crash-recovery $(date -u +%Y%m%dT%H%M%SZ)"
+BATCH=20 # NotificationOptions.BatchSize default
+RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
+MARKER="crash-recovery $RUN_ID"
+DIAG="${CRASH_DIAG_DIR:-.diagnostics/crash-recovery-$RUN_ID}"
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 sql() { docker compose exec -T db psql -U postgres -d workflow -v ON_ERROR_STOP=1 -Atq -c "$1"; }
@@ -54,6 +62,23 @@ TICKETS="SELECT md5(string_agg(t::text, ',' ORDER BY t.id)) FROM tickets t WHERE
 tickets_before="$(sql "$TICKETS")"
 states() { sql "SELECT string_agg(state || '=' || n, ' ' ORDER BY state) FROM (SELECT w.state, count(*) n $SCOPE GROUP BY w.state) s"; }
 
+# Saves what is needed to explain a failure without rerunning it.
+diagnose() {
+  mkdir -p "$DIAG"
+  sql "SELECT w.state, w.attempts,
+              CASE WHEN w.claimed_until IS NULL THEN 'no claim' WHEN w.claimed_until < now() THEN 'claim expired' ELSE 'claim live' END,
+              count(*), min(w.updated_at), max(w.updated_at)
+       $SCOPE GROUP BY 1, 2, 3 ORDER BY 1, 2, 3" > "$DIAG/work-by-state.txt" 2>&1 || true
+  sql "SELECT w.updated_at, w.state, w.attempts, w.claimed_until, w.claim_token, w.last_error
+       $SCOPE ORDER BY w.updated_at DESC LIMIT 60" > "$DIAG/work-last-touched.txt" 2>&1 || true
+  sql "SELECT now(), pid, usename, state, wait_event_type, wait_event, now() - xact_start, left(query, 200)
+       FROM pg_stat_activity WHERE datname = 'workflow' ORDER BY xact_start" > "$DIAG/db-sessions.txt" 2>&1 || true
+  docker compose logs --no-color --timestamps app > "$DIAG/app.log" 2>&1 || true
+  grep -E '"LogLevel":"(Warning|Error|Critical)"' "$DIAG/app.log" > "$DIAG/app-warnings.log" || true
+  log "diagnostics saved in $DIAG ($(wc -l < "$DIAG/app-warnings.log") warning/error log lines)"
+}
+fail() { log "FAIL: $*" >&2; diagnose; exit 1; }
+
 # Kill only while the app holds claims, so the restart must take expired claims over. A kill can land between
 # batches; then start again and retry, up to five times.
 for try in 1 2 3 4 5; do
@@ -63,24 +88,26 @@ for try in 1 2 3 4 5; do
   deadline=$((SECONDS + 120))
   until [ "$(sql "SELECT count(*) $SCOPE AND w.state = 'done'")" -ge "$target" ] \
     && [ "$(sql "SELECT count(*) $SCOPE AND w.state = 'claimed'")" -gt 0 ]; do
-    [ $SECONDS -lt $deadline ] || { log "worker made no progress"; exit 1; }
+    [ $SECONDS -lt $deadline ] || fail "worker made no progress: $(states)"
     sleep 0.2
   done
   docker compose kill app >/dev/null
   log "killed the app mid-run: $(states)"
-  if [ "$(sql "SELECT count(*) $SCOPE AND w.state = 'pending'")" -eq 0 ]; then
-    log "the backlog finished before the kill; rerun with more rows" >&2
-    exit 1
-  fi
-  [ "$(sql "SELECT count(*) $SCOPE AND w.state = 'claimed'")" -gt 0 ] && break
-  [ "$try" -lt 5 ] || { log "no kill landed while claims were held" >&2; exit 1; }
+  claimed="$(sql "SELECT count(*) $SCOPE AND w.state = 'claimed'")"
+  pending="$(sql "SELECT count(*) $SCOPE AND w.state = 'pending'")"
+  # One worker claims one batch, completes or releases each item, then claims the next: more claims than a batch
+  # means items were claimed and left unfinished.
+  [ "$claimed" -le "$BATCH" ] || fail "claimed but not done: one worker held $claimed claims at the kill, more than one batch ($BATCH); $(states)"
+  [ "$pending" -gt 0 ] || fail "nothing was pending at the kill, so the kill did not land mid-backlog ($(states)); rerun with more rows"
+  [ "$claimed" -gt 0 ] && break
+  [ "$try" -lt 5 ] || fail "no kill landed while claims were held"
 done
 
 log "restarting the app"
 docker compose up -d --wait app >/dev/null
 deadline=$((SECONDS + 240))
 until [ "$(sql "SELECT count(*) $SCOPE AND w.state IN ('pending', 'claimed')")" -eq 0 ]; do
-  [ $SECONDS -lt $deadline ] || { log "backlog did not drain: $(states)"; exit 1; }
+  [ $SECONDS -lt $deadline ] || fail "backlog did not drain: $(states)"
   sleep 2
 done
 log "drained: $(states)"
@@ -94,8 +121,5 @@ tickets_after="$(sql "$TICKETS")"
 log "rows=$ROWS notifications=$notifications distinct(event,recipient)=$distinct failed=$failed reclaimed(attempts>1)=$reclaimed"
 log "tickets md5 before=$tickets_before after=$tickets_after"
 [ "$notifications" -eq "$ROWS" ] && [ "$distinct" -eq "$ROWS" ] && [ "$failed" -eq 0 ] && [ "$reclaimed" -gt 0 ] \
-  && [ "$tickets_before" = "$tickets_after" ] || {
-  log "FAIL"
-  exit 1
-}
+  && [ "$tickets_before" = "$tickets_after" ] || fail "delivery or ticket checks failed (see the two lines above)"
 log "PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged"

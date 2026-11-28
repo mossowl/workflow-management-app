@@ -127,7 +127,7 @@ browser_tests() {
   cat "$LOG_DIR/browser-footprint.txt"
   docker compose --profile e2e stop app-e2e app-short-session
 }
-crash_recovery() { scripts/crash-recovery.sh; }
+crash_recovery() { CRASH_DIAG_DIR="$LOG_DIR/crash-recovery-diagnostics" scripts/crash-recovery.sh; }
 smoke_fresh_deployment() {
   deploy down -v
   deploy up -d --wait

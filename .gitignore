@@ -9,3 +9,5 @@ TestResults/
 .vs/
 .idea/
 *.tsbuildinfo
+# Failure diagnostics from scripts/crash-recovery.sh (app logs, row snapshots)
+.diagnostics/

@@ -54,6 +54,7 @@ public sealed class WorkProcessor(
             """, cancellationToken);
         if (renewed == 0)
         {
+            logger.LogWarning("Notification work {WorkId} attempt {Attempt}: claim taken over before delivery started", work.Id, work.Attempts);
             return ProcessOutcome.LostClaim;
         }
 
@@ -86,6 +87,7 @@ public sealed class WorkProcessor(
         {
             // Another worker took the item over after our claim expired; leave everything to it.
             await transaction.RollbackAsync(cancellationToken);
+            logger.LogWarning("Notification work {WorkId} attempt {Attempt}: claim taken over during delivery; rolled back", work.Id, work.Attempts);
             return ProcessOutcome.LostClaim;
         }
         await transaction.CommitAsync(cancellationToken);
