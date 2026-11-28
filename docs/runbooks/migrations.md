@@ -23,8 +23,22 @@ schema. The app connects as `wma_app`, which can read and write rows but cannot 
 | M2Baseline | None (marks the M2 schema). | Yes (no-op). |
 | TicketListIndexes | Keyset list indexes. | Yes; `Down` restores the previous index. |
 | NotificationIndexes | Claim, list and unread-count indexes. | Yes. |
+| PostgresRoleHygiene | Revokes TEMPORARY on the database from PUBLIC (decision 0005). | Yes; `Down` grants it back. |
 
-Every migration after `InitialSchema` only adds or replaces indexes, or changes grants. None rewrites or drops
+Every migration after `InitialSchema` only adds or replaces indexes, or changes grants.
+
+## One-time command for clusters created before 2026-10-12
+
+`db/init/01-roles.sh` now gives the app role its own lock and statement timeouts. It runs only on a fresh database
+volume, so a cluster created earlier needs this once, as the superuser (decision 0005):
+
+```sh
+docker compose exec db psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+  -c "ALTER ROLE wma_app SET lock_timeout = '10s'" -c "ALTER ROLE wma_app SET statement_timeout = '30s'"
+```
+
+For a deployment, use `docker compose -f deploy/compose.deploy.yaml --env-file deploy/.env exec db …`. It takes
+effect for new connections; restart the app afterwards. None rewrites or drops
 data.
 
 ## Supported application and schema combinations
