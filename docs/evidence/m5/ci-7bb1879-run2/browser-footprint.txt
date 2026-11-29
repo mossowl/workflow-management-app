@@ -1,0 +1,1 @@
+running stack within budget: 4 JH containers: 3.00 CPUs, 4.25 GiB (budget 3 CPUs, 5.00 GiB); every container capped, swap equal to memory, memory.events max/oom/oom_kill 0, no restarts, no OOM kills

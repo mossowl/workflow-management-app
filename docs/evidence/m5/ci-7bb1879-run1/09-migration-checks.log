@@ -1,0 +1,7 @@
+An issue was encountered verifying workloads. For more information, run "dotnet workload update".
+Tool 'dotnet-ef' (version '10.0.12') was restored. Available commands: dotnet-ef
+
+Restore was successful.
+Build started...
+Build succeeded.
+No changes have been made to the model since the last migration.

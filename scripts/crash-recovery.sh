@@ -5,8 +5,8 @@
 #
 # Steps: stop every other worker on the shared database, seed N pending work rows, start the app, kill it
 # (SIGKILL) mid-run while it holds claims, start it again, wait for the backlog to drain (killed claims expire after
-# 60 s), then assert exactly one notification per (event, recipient), nothing failed, at least one killed claim taken
-# over, and the ticket rows unchanged. It leaves the marker tickets behind; reset the database afterwards.
+# 60 s), then assert exactly one notification per (event, recipient), nothing failed, exactly the claims held at the
+# kill taken over (attempts > 1 on those and no others), and the ticket rows unchanged. It leaves the marker tickets behind; reset the database afterwards.
 #
 # At the kill it also checks that one worker held at most one batch of claims (BATCH, the worker's BatchSize). On any
 # failure it saves diagnostics to $CRASH_DIAG_DIR (default .diagnostics/crash-recovery-<UTC time>/, git-ignored):
@@ -99,6 +99,7 @@ for try in 1 2 3 4 5; do
   # means items were claimed and left unfinished.
   [ "$claimed" -le "$BATCH" ] || fail "claimed but not done: one worker held $claimed claims at the kill, more than one batch ($BATCH); $(states)"
   [ "$pending" -gt 0 ] || fail "nothing was pending at the kill, so the kill did not land mid-backlog ($(states)); rerun with more rows"
+  kill_claimed=$claimed
   [ "$claimed" -gt 0 ] && break
   [ "$try" -lt 5 ] || fail "no kill landed while claims were held"
 done
@@ -120,6 +121,8 @@ tickets_after="$(sql "$TICKETS")"
 
 log "rows=$ROWS notifications=$notifications distinct(event,recipient)=$distinct failed=$failed reclaimed(attempts>1)=$reclaimed"
 log "tickets md5 before=$tickets_before after=$tickets_after"
-[ "$notifications" -eq "$ROWS" ] && [ "$distinct" -eq "$ROWS" ] && [ "$failed" -eq 0 ] && [ "$reclaimed" -gt 0 ] \
+# Exact, not a lower bound: the items claimed at the kill, and only those, needed a second attempt.
+log "claims held at the kill=$kill_claimed, taken over after the restart=$reclaimed"
+[ "$notifications" -eq "$ROWS" ] && [ "$distinct" -eq "$ROWS" ] && [ "$failed" -eq 0 ] && [ "$reclaimed" -eq "$kill_claimed" ] \
   && [ "$tickets_before" = "$tickets_after" ] || fail "delivery or ticket checks failed (see the two lines above)"
 log "PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged"
