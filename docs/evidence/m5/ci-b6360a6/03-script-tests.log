@@ -1,0 +1,12 @@
+✔ one user's Secure cookie does not satisfy another user's check (1.322244ms)
+✔ a cookie missing from the jar is not Secure (0.132423ms)
+✔ a cookie reset without Secure stops counting as Secure (0.115608ms)
+✔ an expired cookie is removed and sent no more (0.169393ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 104.340422
