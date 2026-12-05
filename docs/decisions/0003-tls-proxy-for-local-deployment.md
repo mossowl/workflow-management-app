@@ -25,10 +25,13 @@ never read `X-Forwarded-Proto`, so behind a TLS proxy every request still looked
 - **Cookies stay `Always`.** Nothing in the deployment copies `SameAsRequest`. The smoke test asserts that the
   session and token cookies are `Secure`.
 - **A trust gate for forwarded headers.** `Proxy:TrustForwardedHeaders` (default false) turns on
-  `UseForwardedHeaders` for `X-Forwarded-For` and `X-Forwarded-Proto`, from any address. The deploy compose sets
-  it, which is safe only because the proxy is the app's sole client.
-  - `SessionTests.Behind_a_TLS_proxy_…` checks both settings. Trusted: the token is issued with a `Secure` cookie.
-  - Untrusted: the forwarded scheme is ignored.
+  `UseForwardedHeaders` for `X-Forwarded-For` and `X-Forwarded-Proto`. They count only from
+  `Proxy:TrustedNetworks`, the deployment's own subnet. Each deploy-shaped project has a fixed one
+  (`scripts/lib.sh`), and the app refuses to start with trust on and no network. The proxy is also the app's sole
+  client. (Release review: this replaced the earlier "from any address".)
+  - `SessionTests.Behind_a_TLS_proxy_…` sets the request's remote address. From the trusted subnet, the token is
+    issued with a `Secure` cookie. From another address, or with trust off, the forwarded scheme is ignored.
+  - Another test checks that the app refuses to start with trust on and no network.
 - **The smoke client runs in the proxy's network namespace.** `deploy/smoke.sh` accepts only `https` localhost
   URLs and finds the JH proxy container that publishes that port. It runs `deploy/smoke.mjs` in a pinned Node
   container with `--network container:<proxy>`, so `https://127.0.0.1:8443` inside is the proxy itself.

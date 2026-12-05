@@ -46,6 +46,18 @@ container.
   - The check runs the controls before judging the real files, so a rule that stopped rejecting anything fails CI.
   - Verified by mutation: disabling the 127.0.0.1 port rule fails its control.
 
+## Disclosure: the checker's own container
+
+The running snapshot is taken before the checker's rules container starts, so the total excludes the checker
+itself: a Node container capped at 0.5 CPU and 256 MiB that runs for about a second.
+
+At the heaviest moments (CI's browser step and the k6 run, each at exactly 3.00 CPUs), the real peak is therefore
+3.50 CPUs for that second. One check during CI read 3.50, while the snapshot still raced the checker; that was
+fixed by taking the snapshot first.
+
+The checker is not counted deliberately. Counting it would make every check at those moments fail on its own
+footprint. This disclosure stands in its place (release review).
+
 ## Consequences
 
 - The perf stack (db 0.5, app 1, proxy 0.5, k6 1) and the browser-test stack (db 0.5, app-e2e 1,

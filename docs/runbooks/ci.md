@@ -27,7 +27,9 @@ another JH browser-test runner is active, or while another CI run is active.
 | 12 | crash-recovery | `scripts/crash-recovery.sh`: kills the worker mid-batch and checks exactly-once delivery. |
 | 13 | smoke-fresh-deployment | Deploys the versioned image with `deploy/compose.deploy.yaml` on fresh volumes, seeds the demo accounts, and runs `deploy/smoke.sh`. |
 
-Each step writes `docs/evidence/m5/ci/<nn>-<step>.log` (set `CI_LOG_DIR` to change it). `summary.txt` lists the
+Each step writes `.ci-logs/<short sha>/<nn>-<step>.log`, a git-ignored directory, so a run never dirties the tree it
+tests (set `CI_LOG_DIR` to change it). `CI_PROMOTE=1 scripts/ci.sh` copies a passing run's logs to
+`docs/evidence/m5/ci-<short sha>/` for committing as evidence. `summary.txt` lists the
 step results, durations, the commit, the tag and the image IDs. The first failing step stops the run and prints the
 end of its log.
 

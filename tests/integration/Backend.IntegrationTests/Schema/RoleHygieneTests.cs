@@ -8,7 +8,7 @@ namespace WorkflowApp.Backend.IntegrationTests.Schema;
 /// <summary>
 /// PostgreSQL privilege hygiene (docs/decisions/0005-postgresql-role-hygiene.md): the app role cannot create
 /// temporary objects, carries its own lock and statement timeouts, and any SECURITY DEFINER function pins its
-/// search_path.
+/// search_path to pg_catalog, pg_temp (fully qualified names inside).
 /// </summary>
 public sealed class RoleHygieneTests(TestDatabase database) : IClassFixture<TestDatabase>
 {
@@ -35,12 +35,12 @@ public sealed class RoleHygieneTests(TestDatabase database) : IClassFixture<Test
     }
 
     [Fact]
-    public async Task Every_security_definer_function_outside_the_system_schemas_pins_its_search_path()
+    public async Task Every_security_definer_function_outside_the_system_schemas_pins_search_path_to_pg_catalog_and_pg_temp()
     {
         var unpinned = await database.RowsAsync("""
             SELECT n.nspname || '.' || p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')
-              AND NOT ('search_path=pg_catalog, ' || n.nspname || ', pg_temp' = ANY (coalesce(p.proconfig, '{}')))
+              AND NOT ('search_path=pg_catalog, pg_temp' = ANY (coalesce(p.proconfig, '{}')))
             """, r => r.GetString(0));
 
         Assert.Empty(unpinned);
@@ -55,6 +55,8 @@ public sealed class RoleHygieneTests(TestDatabase database) : IClassFixture<Test
             CREATE SCHEMA hygiene_control;
             CREATE FUNCTION hygiene_control.unpinned() RETURNS int LANGUAGE sql SECURITY DEFINER AS 'SELECT 1';
             CREATE FUNCTION hygiene_control.pinned() RETURNS int LANGUAGE sql SECURITY DEFINER
+              SET search_path = pg_catalog, pg_temp AS 'SELECT 1';
+            CREATE FUNCTION hygiene_control.own_schema_on_path() RETURNS int LANGUAGE sql SECURITY DEFINER
               SET search_path = pg_catalog, hygiene_control, pg_temp AS 'SELECT 1';
             """, TestContext.Current.CancellationToken);
         try
@@ -62,9 +64,12 @@ public sealed class RoleHygieneTests(TestDatabase database) : IClassFixture<Test
             var unpinned = await database.RowsAsync("""
                 SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                 WHERE p.prosecdef AND n.nspname = 'hygiene_control'
-                  AND NOT ('search_path=pg_catalog, ' || n.nspname || ', pg_temp' = ANY (coalesce(p.proconfig, '{}')))
+                  AND NOT ('search_path=pg_catalog, pg_temp' = ANY (coalesce(p.proconfig, '{}')))
+                ORDER BY 1
                 """, r => r.GetString(0));
-            Assert.Equal(["unpinned"], unpinned);
+            // A schema on the path, even the function's own, is refused: a caller able to create in it could shadow
+            // pg_catalog's functions or operators by best-match resolution.
+            Assert.Equal(["own_schema_on_path", "unpinned"], unpinned);
         }
         finally
         {

@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { CookieJar } from "./cookie-jar.mjs";
 
 const PORT = 8443;
+const REQUEST_TIMEOUT_MS = 30_000; // a hung request fails the smoke test instead of hanging it
 const PASSWORD = "Demo-pass-1"; // documented demo account (seed/README.md), not a secret
 const ca = process.env.SMOKE_CA;
 if (!ca) throw new Error("SMOKE_CA is not set");
@@ -49,6 +50,7 @@ function request(who, method, path, body, headers = {}) {
         });
       },
     );
+    req.setTimeout(REQUEST_TIMEOUT_MS, () => req.destroy(new Error(`${method} ${path}: no response within ${REQUEST_TIMEOUT_MS} ms`)));
     req.on("error", reject);
     if (payload) req.write(payload);
     req.end();

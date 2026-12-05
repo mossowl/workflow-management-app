@@ -21,4 +21,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE wma_migrator IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO wma_app;
 \connect postgres
 CREATE DATABASE workflow OWNER wma_migrator;
+-- Also done by the PostgresRoleHygiene migration; here too because a database restored from a dump (pg_restore into
+-- a fresh volume) never re-runs that migration, and database privileges are not part of the dump (decision 0005).
+REVOKE TEMPORARY ON DATABASE workflow FROM PUBLIC;
 SQL

@@ -17,7 +17,7 @@ PORT="${3:-$RESTORE_PORT}"
 [ "$PROJECT" != "$DEPLOY_PROJECT" ] || { echo "refusing to restore over the deployment itself" >&2; exit 1; }
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
-compose() { WMA_PORT="$PORT" docker compose -p "$PROJECT" -f deploy/compose.deploy.yaml --env-file deploy/.env "$@"; }
+compose() { WMA_PORT="$PORT" WMA_SUBNET="$RESTORE_SUBNET" docker compose -p "$PROJECT" -f deploy/compose.deploy.yaml --env-file deploy/.env "$@"; }
 
 log "recreating $PROJECT from nothing"
 compose down -v >/dev/null 2>&1 || true
@@ -27,12 +27,21 @@ DB="$(compose ps -q db)"
 log "restoring $DUMP ($(stat -c %s "$DUMP") bytes, sha256 $(sha256sum "$DUMP" | cut -d' ' -f1))"
 docker exec -i "$DB" pg_restore -U postgres -d workflow --exit-on-error < "$DUMP"
 
-log "migrating and starting the app"
-compose up -d --wait >/dev/null 2>&1 || { compose logs; exit 1; }
+# Database privileges are not in the dump, and the migration that revokes TEMPORARY has already run in the source;
+# re-apply it and check it (decision 0005).
+docker exec "$DB" psql -U postgres -d workflow -v ON_ERROR_STOP=1 -Atq -c "REVOKE TEMPORARY ON DATABASE workflow FROM PUBLIC"
+[ "$(docker exec "$DB" psql -U postgres -d workflow -Atq -c "SELECT has_database_privilege('wma_app', 'workflow', 'TEMP')")" = f ] \
+  || { log "FAIL: wma_app can still create temporary objects in the restored database"; exit 1; }
+log "restored database: TEMPORARY revoked from PUBLIC (wma_app has no TEMP)"
+
+# Counts before anything starts: once the app runs, its worker may deliver pending notifications.
 restored="$(docker exec -i "$DB" psql -U postgres -d workflow -Atq < deploy/counts.sql)"
 log "backup counts:   $(cat "$DUMP.counts")"
 log "restored counts: $restored"
 [ "$restored" = "$(cat "$DUMP.counts")" ] || { log "FAIL: counts differ"; exit 1; }
+
+log "migrating and starting the app"
+compose up -d --wait >/dev/null 2>&1 || { compose logs; exit 1; }
 
 log "smoke test against the restored environment"
 deploy/smoke.sh "https://127.0.0.1:$PORT"

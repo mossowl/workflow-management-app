@@ -11,8 +11,10 @@ app starts; KTD14), `app`, and `proxy` (Caddy, which terminates TLS).
 - Session and anti-forgery cookies keep the deployed policy, `CookieSecurePolicy=Always`. The deployment never copies
   the development stack's `SameAsRequest`. ASP.NET Core refuses to issue an anti-forgery token on a request that is
   not HTTPS when the policy is `Always`. So plain HTTP, even on 127.0.0.1, cannot work. TLS in front is required.
-- The app trusts the proxy's `X-Forwarded-Proto` (`Proxy__TrustForwardedHeaders=true`) from any address. That is
-  safe only because nothing but the proxy can reach it. Never publish the app's port with this setting on.
+- The app trusts the proxy's `X-Forwarded-Proto` (`Proxy__TrustForwardedHeaders=true`) only from the deployment's
+  own network, `Proxy__TrustedNetworks`. Each project has a fixed subnet (`WMA_SUBNET`; `scripts/lib.sh`: deploy
+  172.30.10.0/24, restore .11, perf .12, ci-deploy .13). The app refuses to start with trust on and no network.
+  Nothing but the proxy can reach the app anyway; never publish the app's port with this setting on.
 - **Anything beyond the local machine** needs a real certificate in front (replace `tls internal` in
   `deploy/Caddyfile`, or put another TLS terminator in its place). Then open the published port beyond 127.0.0.1.
   This repo deploys only to localhost.

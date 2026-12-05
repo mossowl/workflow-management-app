@@ -24,7 +24,7 @@ mkdir -p "$OUT"
 
 seconds() { local v=$1; case "$v" in *m) echo $(( ${v%m} * 60 ));; *s) echo "${v%s}";; *) echo "$v";; esac; }
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/run.log"; }
-perf() { WMA_PORT="$PORT" WMA_QUERY_COUNT=true docker compose -p "$PROJECT" -f deploy/compose.deploy.yaml --env-file deploy/.env "$@"; }
+perf() { WMA_PORT="$PORT" WMA_SUBNET="$PERF_SUBNET" WMA_QUERY_COUNT=true docker compose -p "$PROJECT" -f deploy/compose.deploy.yaml --env-file deploy/.env "$@"; }
 cleanup() { [ "${PERF_KEEP:-0}" = 1 ] || perf --profile perf down -v >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 

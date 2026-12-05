@@ -59,6 +59,8 @@ services:
     environment:
       ConnectionStrings__Workflow: "Host=db;Port=5432;Database=workflow;Username=wma_app;Password=${APP_DB_PASSWORD}"
       Proxy__TrustForwardedHeaders: "true"
+      # Forwarded headers count only from this deployment's own network, where the proxy is the app's only client.
+      Proxy__TrustedNetworks: "${WMA_SUBNET:-172.30.10.0/24}"
       Diagnostics__QueryCount: "${WMA_QUERY_COUNT:-false}"
     depends_on:
       migrate:
@@ -112,3 +114,7 @@ volumes:
 networks:
   default:
     labels: *labels
+    # A fixed subnet per project (scripts/lib.sh), so the app can trust exactly its own network.
+    ipam:
+      config:
+        - subnet: "${WMA_SUBNET:-172.30.10.0/24}"

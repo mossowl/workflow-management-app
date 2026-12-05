@@ -136,27 +136,44 @@ public sealed class SessionTests(TestDatabase database) : IClassFixture<TestData
     }
 
     [Theory]
-    [InlineData("true", HttpStatusCode.NoContent)]
-    [InlineData("false", HttpStatusCode.InternalServerError)]
-    public async Task Behind_a_TLS_proxy_the_forwarded_scheme_counts_only_when_the_proxy_is_trusted(string trusted, HttpStatusCode expected)
+    [InlineData(true, "172.30.10.5", HttpStatusCode.NoContent)]
+    [InlineData(true, "203.0.113.9", HttpStatusCode.InternalServerError)]
+    [InlineData(false, "172.30.10.5", HttpStatusCode.InternalServerError)]
+    public async Task Behind_a_TLS_proxy_the_forwarded_scheme_counts_only_from_the_trusted_network(bool trusted, string remote, HttpStatusCode expected)
     {
-        // The deployment terminates TLS in a proxy and talks plain HTTP to the app (docs/runbooks/deploy.md). With the
-        // deployed cookie policy, issuing a token needs the request to count as HTTPS.
+        // The deployment terminates TLS in a proxy and talks plain HTTP to the app (decision 0003). With the deployed
+        // cookie policy, issuing a token needs the request to count as HTTPS, which the forwarded scheme achieves only
+        // when forwarding is trusted and the request comes from the configured network.
         await using var factory = new AppFactory(database.AppConnectionString, new Dictionary<string, string?>
         {
             ["Session:CookieSecurePolicy"] = "Always",
-            [WebApp.TrustForwardedHeadersKey] = trusted,
+            [WebApp.TrustForwardedHeadersKey] = trusted ? "true" : "false",
+            [WebApp.TrustedNetworksKey] = "172.30.10.0/24",
         });
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/session/antiforgery");
-        request.Headers.Add("X-Forwarded-Proto", "https");
 
-        var response = await factory.CreateClient(new() { BaseAddress = new Uri("http://localhost") }).SendAsync(request, TestContext.Current.CancellationToken);
+        var context = await factory.Server.SendAsync(http =>
+        {
+            http.Request.Method = "GET";
+            http.Request.Path = "/api/session/antiforgery";
+            http.Request.Headers["X-Forwarded-Proto"] = "https";
+            http.Connection.RemoteIpAddress = System.Net.IPAddress.Parse(remote);
+        }, TestContext.Current.CancellationToken);
 
-        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal((int)expected, context.Response.StatusCode);
         if (expected == HttpStatusCode.NoContent)
         {
-            Assert.Contains("secure", SetCookie(response, AntiforgeryFilter.TokenCookieName), StringComparison.OrdinalIgnoreCase);
+            var cookie = Assert.Single(context.Response.Headers.SetCookie, c => c!.StartsWith($"{AntiforgeryFilter.TokenCookieName}=", StringComparison.Ordinal));
+            Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    [Fact]
+    public void Trusting_forwarded_headers_without_a_trusted_network_is_refused_at_startup()
+    {
+        using var factory = new AppFactory(database.AppConnectionString, new Dictionary<string, string?> { [WebApp.TrustForwardedHeadersKey] = "true" });
+
+        var error = Assert.Throws<InvalidOperationException>(() => factory.Server);
+        Assert.Contains(WebApp.TrustedNetworksKey, error.Message, StringComparison.Ordinal);
     }
 
     private static string SetCookie(HttpResponseMessage response, string name) =>

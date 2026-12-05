@@ -15,6 +15,9 @@ public static class WebApp
     /// <summary>Set only where a TLS proxy is the app's sole client (deploy/compose.deploy.yaml; decision 0003).</summary>
     public const string TrustForwardedHeadersKey = "Proxy:TrustForwardedHeaders";
 
+    /// <summary>The networks (comma-separated CIDRs) whose forwarded headers count; required with the key above.</summary>
+    public const string TrustedNetworksKey = "Proxy:TrustedNetworks";
+
     public static WebApplication Build(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
@@ -36,11 +39,21 @@ public static class WebApp
 
         if (app.Configuration.GetValue<bool>(TrustForwardedHeadersKey))
         {
-            // Deployment terminates TLS in a proxy that alone can reach the app (deploy/compose.deploy.yaml), so the
-            // scheme it forwards is trusted from any address; Secure cookies and anti-forgery then see HTTPS.
+            // Deployment terminates TLS in a proxy that alone can reach the app (deploy/compose.deploy.yaml); the
+            // scheme it forwards counts only from the deployment's own network, so Secure cookies and anti-forgery
+            // see HTTPS for the proxy's requests and nothing else.
+            var networks = (app.Configuration[TrustedNetworksKey] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (networks.Length == 0)
+            {
+                throw new InvalidOperationException($"{TrustForwardedHeadersKey} needs {TrustedNetworksKey} (the proxy's network, as CIDRs).");
+            }
             var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
             forwarded.KnownIPNetworks.Clear();
             forwarded.KnownProxies.Clear();
+            foreach (var network in networks)
+            {
+                forwarded.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+            }
             app.UseForwardedHeaders(forwarded);
         }
         app.UseRequestId();

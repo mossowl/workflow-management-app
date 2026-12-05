@@ -25,4 +25,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ci-logs
-          path: docs/evidence/m5/ci/
+          path: .ci-logs/

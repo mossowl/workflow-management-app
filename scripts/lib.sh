@@ -12,11 +12,12 @@ jh_run() {
     --cpus "$cpus" --memory "$memory" --memory-swap "$memory" --user "$(id -u):$(id -g)" "$@"
 }
 
-# The deployment-shaped stacks (deploy/compose.deploy.yaml): compose project and the proxy's port on 127.0.0.1.
-DEPLOY_PROJECT=jh-wma-deploy DEPLOY_PORT=8443
-RESTORE_PROJECT=jh-wma-restore RESTORE_PORT=8444
-CI_DEPLOY_PROJECT=jh-wma-ci-deploy CI_DEPLOY_PORT=8445
-PERF_PROJECT=jh-wma-perf PERF_PORT=8446
+# The deployment-shaped stacks (deploy/compose.deploy.yaml): compose project, the proxy's port on 127.0.0.1, and the
+# project's own subnet (the only network whose forwarded headers the app trusts).
+DEPLOY_PROJECT=jh-wma-deploy DEPLOY_PORT=8443 DEPLOY_SUBNET=172.30.10.0/24
+RESTORE_PROJECT=jh-wma-restore RESTORE_PORT=8444 RESTORE_SUBNET=172.30.11.0/24
+PERF_PROJECT=jh-wma-perf PERF_PORT=8446 PERF_SUBNET=172.30.12.0/24
+CI_DEPLOY_PROJECT=jh-wma-ci-deploy CI_DEPLOY_PORT=8445 CI_DEPLOY_SUBNET=172.30.13.0/24
 
 # One browser-test runner at a time on the shared e2e database
 # (docs/solutions/workflow-issues/one-playwright-runner-at-a-time-on-the-shared-e2e-database.md).
@@ -25,3 +26,17 @@ e2e_runner_active() { docker ps -q --filter label=jobs.team=jh --filter label=co
 # footprint_snapshot <delay in s> <file>: in the background, judge the running JH stack after the delay
 # (scripts/check-compose.sh --running). $! is its PID.
 footprint_snapshot() { (sleep "$1"; scripts/check-compose.sh --running) > "$2" 2>&1 & }
+
+# Every script that sources this file: `$(...)` inherits errexit too, so a failing command inside a substituted
+# function stops it instead of returning partial output.
+shopt -s inherit_errexit
+
+# run_step <log file> <command...>: runs the command (often a function) in a subshell with errexit on, output to the
+# log file, and returns its status. Call it as `set +e; run_step ...; rc=$?; set -e`, never as the condition of
+# `if`, `&&` or `||`: bash ignores errexit inside a condition, even in a subshell that sets it, so a failed command
+# would be masked by the status of the last one (tests/scripts/run-step.test.sh).
+run_step() {
+  local file=$1
+  shift
+  ( set -e; "$@" ) > "$file" 2>&1
+}

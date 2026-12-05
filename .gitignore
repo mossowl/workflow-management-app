@@ -11,3 +11,5 @@ TestResults/
 *.tsbuildinfo
 # Failure diagnostics from scripts/crash-recovery.sh (app logs, row snapshots)
 .diagnostics/
+# scripts/ci.sh step logs (promote with CI_PROMOTE=1)
+.ci-logs/

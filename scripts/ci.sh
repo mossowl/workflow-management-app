@@ -5,7 +5,7 @@
 # match their raw outputs (performance/summarize.sh --check), build images, restore, lint and typecheck, unit tests (backend and Vitest), integration tests,
 # migration checks, the versioned runtime image, browser and accessibility tests, crash recovery, and a smoke test
 # against a fresh deployment of the versioned image. Each step's output goes to $CI_LOG_DIR/<nn>-<step>.log
-# (default docs/evidence/m5/ci); the run stops at the first failing step.
+# (default .ci-logs/<short sha>, git-ignored); the run stops at the first failing step.
 #
 # It runs as its own compose projects (jh-wma-ci, jh-wma-ci-deploy) with fresh volumes, so it neither reuses nor
 # disturbs the development stack, and removes them when it ends (CI_KEEP=1 keeps them for debugging). The versioned
@@ -15,7 +15,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib.sh
 
-LOG_DIR="${CI_LOG_DIR:-docs/evidence/m5/ci}"
+# Logs go to a git-ignored directory, so a run never dirties the tree it tests. CI_PROMOTE=1 copies a passing run's
+# logs to docs/evidence/m5/ci-<short sha>/ for committing as evidence.
+LOG_DIR="${CI_LOG_DIR:-.ci-logs/$(git rev-parse --short=7 HEAD)}"
 export COMPOSE_PROJECT_NAME=jh-wma-ci
 export APP_PORT=8281          # the ci project's own app port, clear of the development stack's 8280
 
@@ -52,7 +54,7 @@ new_env() {
 new_env .env "APP_PORT=$APP_PORT"
 new_env deploy/.env "WMA_PORT=$CI_DEPLOY_PORT"
 
-deploy() { WMA_TAG="$TAG" WMA_PORT="$CI_DEPLOY_PORT" docker compose -p "$CI_DEPLOY_PROJECT" -f deploy/compose.deploy.yaml --env-file deploy/.env "$@"; }
+deploy() { WMA_TAG="$TAG" WMA_PORT="$CI_DEPLOY_PORT" WMA_SUBNET="$CI_DEPLOY_SUBNET" docker compose -p "$CI_DEPLOY_PROJECT" -f deploy/compose.deploy.yaml --env-file deploy/.env "$@"; }
 cleanup() {
   local status=$?
   if [ "${CI_KEEP:-0}" != 1 ]; then
@@ -81,7 +83,13 @@ step() {
   file="$LOG_DIR/$(printf '%02d' $n)-$name.log"
   local started=$SECONDS
   log "step $n: $name"
-  if "$@" > "$file" 2>&1; then
+  local rc
+  # Not `if "$@"`: errexit would be off inside the step and a failing command masked by the last one (lib.sh).
+  set +e
+  run_step "$file" "$@"
+  rc=$?
+  set -e
+  if [ "$rc" -eq 0 ]; then
     echo "step $(printf '%02d' $n) $name: passed in $((SECONDS - started)) s" >> "$SUMMARY"
   else
     echo "step $(printf '%02d' $n) $name: FAILED after $((SECONDS - started)) s (see $file)" >> "$SUMMARY"
@@ -92,8 +100,10 @@ step() {
 
 dev() { docker compose run --rm -T dev bash -c "$1"; }
 
-# Tests of the deployment scripts' own logic (the smoke client's per-user cookie jar).
+# Tests of the scripts' own logic: the step runner (a failing command fails its step) and the smoke client's
+# per-user cookie jar.
 script_tests() {
+  bash tests/scripts/run-step.test.sh
   jh_run 0.5 256m -v "$PWD/deploy/cookie-jar.mjs:/t/cookie-jar.mjs:ro" -v "$PWD/deploy/cookie-jar.test.mjs:/t/cookie-jar.test.mjs:ro" \
     "$NODE_IMAGE" node --test /t/cookie-jar.test.mjs
 }
@@ -155,4 +165,10 @@ step smoke-fresh-deployment smoke_fresh_deployment
   docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}' | grep -E "^workflow-management-app(-migrator)?:$TAG "
   echo "result: PASS"
 } >> "$SUMMARY"
+if [ "${CI_PROMOTE:-0}" = 1 ]; then
+  PROMOTED="docs/evidence/m5/ci-$(git rev-parse --short=7 HEAD)"
+  rm -rf "${PROMOTED:?}"
+  cp -r "$LOG_DIR" "$PROMOTED"
+  log "logs promoted to $PROMOTED"
+fi
 log "CI PASS: workflow-management-app:$TAG"

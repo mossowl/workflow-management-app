@@ -21,9 +21,16 @@ Date: 2026-10-12. Implements the workspace rule on PostgreSQL privilege hygiene 
     cluster got it on 2026-10-12.
   - Operator commands that need longer (`notifications replay`, `seed --perf`) already raise the limit with
     `SET LOCAL statement_timeout`.
-- **SECURITY DEFINER functions pin `search_path = pg_catalog, <schema>, pg_temp`.** There are none today. A test
-  fails if one appears without the pin, and its negative control creates an unpinned and a pinned function and
-  checks that only the unpinned one is reported.
+- **SECURITY DEFINER functions pin `search_path = pg_catalog, pg_temp`**, with fully qualified names and explicit
+  casts inside. No other schema may be on the path: a schema a caller can create in would let best-match resolution
+  pick the caller's function or operator over pg_catalog's.
+  - There are none today. A test fails if one appears without exactly that path.
+  - Its negative control creates three functions: one unpinned, one with its own schema on the path, and one
+    pinned. Only the first two are reported.
+- **Restores re-apply the revoke.** A dump does not carry database privileges, and a restored database never re-runs
+  the migration. So `db/init` revokes TEMPORARY right after `CREATE DATABASE`, and `deploy/restore.sh` revokes it
+  again after `pg_restore`, then asserts that `wma_app` has no TEMP privilege. The runbook's in-place restore has
+  the same step (release review).
 
 ## Tests (`Schema/RoleHygieneTests`)
 
