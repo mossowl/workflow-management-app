@@ -1,0 +1,77 @@
+13:32:28 deploying workflow-management-app:0.1.0-1868e2d52cd3 as jh-wma-perf (fresh volume, query counting on)
+Seed complete.
+Perf seed complete: 10000 tickets.
+13:32:46 seed --perf 10000 took 7 s
+run: 20261012T133228Z
+image: workflow-management-app:0.1.0-1868e2d52cd3 sha256:632796f9cdbee3bf0ac352fde5b216cee676331988c421045d793c0ea781ef5c
+git commit: 1868e2d52cd3d85ede22908c8b2b4a68766878d6 (working tree dirty)
+build mode: Release (runtime image), frontend production build
+host: Linux 6.8.0-138-generic; 12 CPUs; 12th Gen Intel(R) Core(TM) i5-12400; 23.3 GiB RAM
+docker: Docker version 29.1.3, build 29.1.3-0ubuntu3~22.04.2; Docker Compose version v2.32.4
+k6: k6 v2.0.0+dirty (commit/8c3be52cc1-dirty, go1.26.3, linux/amd64)
+caps as Docker applied them (NanoCpus, Memory and MemorySwap in bytes; MemorySwap = Memory means no swap):
+  /jh-wma-perf-app-1 cpus=1000000000 mem=1073741824 memswap=1073741824
+  /jh-wma-perf-db-1 cpus=500000000 mem=805306368 memswap=805306368
+  /jh-wma-perf-proxy-1 cpus=500000000 mem=268435456 memswap=268435456
+  k6 (rendered compose) cpus=1 mem=1073741824 memswap=1073741824
+dataset: seed --perf 10000 (fixed seed); rows: tickets=10000 comments=6000 activity_events=23500 notifications=0 users=5
+request mix per session iteration: list, list page 2 (cursor), list filtered by status, detail; then 1 s pause
+plus 1 comment/s from Ada during the measurement (notification work for the queue-age sample)
+warm-up 1 min, measurement 5 min, 20 sessions, 3 repetitions; cache warm after warm-up; TLS through the proxy
+13:32:48 repetition 1: k6 starting
+13:38:51 repetition 1: done; footprint: running stack within budget: 4 JH containers: 3.00 CPUs, 3.00 GiB (budget 3 CPUs, 5.00 GiB); every container capped, swap equal to memory, memory.events max/oom/oom_kill 0, no restarts, no OOM kills
+endpoint            count     p50 ms   p95 ms   p99 ms   failed
+list                 5829       4.1     12.7     47.4 0
+list_page2           5829       3.6     11.3     27.5 0
+list_filtered        5829       3.4     11.2     68.4 0
+detail               5829       4.0     17.8     72.4 0
+comment               301       6.6     60.5    110.8 0
+
+13:38:51 repetition 2: k6 starting
+13:44:53 repetition 2: done; footprint: running stack within budget: 4 JH containers: 3.00 CPUs, 3.00 GiB (budget 3 CPUs, 5.00 GiB); every container capped, swap equal to memory, memory.events max/oom/oom_kill 0, no restarts, no OOM kills
+endpoint            count     p50 ms   p95 ms   p99 ms   failed
+list                 5817       3.8     13.5     43.9 0
+list_page2           5817       3.3     12.4     40.7 0
+list_filtered        5817       3.2     12.4     63.1 0
+detail               5817       3.9     21.3     74.9 0
+comment               301       4.9     29.1     68.5 0
+
+13:44:53 repetition 3: k6 starting
+13:50:56 repetition 3: done; footprint: running stack within budget: 4 JH containers: 3.00 CPUs, 3.00 GiB (budget 3 CPUs, 5.00 GiB); every container capped, swap equal to memory, memory.events max/oom/oom_kill 0, no restarts, no OOM kills
+endpoint            count     p50 ms   p95 ms   p99 ms   failed
+list                 5784       4.9     20.9     50.5 0
+list_page2           5784       4.4     17.1     60.4 0
+list_filtered        5784       4.2     24.2     73.7 0
+detail               5784       5.0     48.7     88.7 0
+comment               301      13.0     54.3    115.0 0
+
+13:50:56 time to usable content: 10 samples at 1280 and 375 px
+{
+  "project": "desktop-1280",
+  "samplesMs": [
+    199.70000000298023,
+    286.40000000596046,
+    220.69999998807907,
+    192.59999999403954,
+    183.79999999701977,
+    193.29999999701977,
+    181.40000000596046,
+    210.59999999403954,
+    190.90000000596046,
+    277.90000000596046
+  ]
+}{
+  "project": "mobile-375",
+  "samplesMs": [
+    206,
+    186.70000000298023,
+    188.6000000089407,
+    193.19999998807907,
+    178.79999999701977,
+    195.29999999701977,
+    185.09999999403954,
+    192.09999999403954,
+    104.20000000298023,
+    172.29999999701977
+  ]
+}13:51:05 measurement complete: performance/results/20261012T133228Z

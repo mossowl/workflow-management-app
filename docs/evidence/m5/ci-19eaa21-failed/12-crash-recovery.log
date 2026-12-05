@@ -1,0 +1,51 @@
+13:18:54 starting db and migrating
+ Container jh-wma-ci-db-1  Running
+ Container jh-wma-ci-db-1  Waiting
+ Container jh-wma-ci-db-1  Healthy
+ Container jh-wma-ci-db-1  Running
+ Container jh-wma-ci-db-1  Running
+ Container jh-wma-ci-migrate-1  Created
+ Container jh-wma-ci-db-1  Waiting
+ Container jh-wma-ci-db-1  Healthy
+ Container jh-wma-ci-migrate-1  Starting
+ Container jh-wma-ci-migrate-1  Started
+13:19:03 seeding 2000 pending work rows (marker: crash-recovery 20261012T131854Z)
+13:19:04 starting the app (try 1); it begins draining at once
+ Container jh-wma-ci-db-1  Running
+ Container jh-wma-ci-migrate-1  Created
+ Container jh-wma-ci-app-1  Creating
+ Container jh-wma-ci-app-1  Created
+ Container jh-wma-ci-db-1  Waiting
+ Container jh-wma-ci-db-1  Healthy
+ Container jh-wma-ci-migrate-1  Starting
+ Container jh-wma-ci-migrate-1  Started
+ Container jh-wma-ci-migrate-1  Waiting
+ Container jh-wma-ci-migrate-1  Exited
+ Container jh-wma-ci-app-1  Starting
+ Container jh-wma-ci-app-1  Started
+ Container jh-wma-ci-app-1  Killing
+ Container jh-wma-ci-app-1  Killed
+13:19:12 killed the app mid-run: claimed=12 done=308 pending=1680
+13:19:12 restarting the app
+ Container jh-wma-ci-db-1  Running
+ Container jh-wma-ci-migrate-1  Created
+ Container jh-wma-ci-app-1  Created
+ Container jh-wma-ci-db-1  Waiting
+ Container jh-wma-ci-db-1  Healthy
+ Container jh-wma-ci-migrate-1  Starting
+ Container jh-wma-ci-migrate-1  Started
+ Container jh-wma-ci-migrate-1  Waiting
+ Container jh-wma-ci-migrate-1  Exited
+ Container jh-wma-ci-app-1  Starting
+ Container jh-wma-ci-app-1  Started
+ Container jh-wma-ci-db-1  Waiting
+ Container jh-wma-ci-migrate-1  Waiting
+ Container jh-wma-ci-app-1  Waiting
+ Container jh-wma-ci-migrate-1  Exited
+ Container jh-wma-ci-db-1  Healthy
+ Container jh-wma-ci-app-1  Healthy
+13:20:13 drained: done=2000
+13:20:13 rows=2000 notifications=2000 distinct(event,recipient)=2000 failed=0 reclaimed(attempts>1)=12
+13:20:13 tickets md5 before=7b5c04a7e08191764a915ce45efa6690 after=7b5c04a7e08191764a915ce45efa6690
+13:20:13 claims held at the kill=12, taken over after the restart=12
+13:20:13 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged

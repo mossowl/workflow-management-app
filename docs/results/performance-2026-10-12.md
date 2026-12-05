@@ -1,11 +1,28 @@
 # Performance results, 2026-10-12
 
 **The 300 ms p95 target is met** for list and detail, on 10,000 tickets with 20 concurrent sessions, within the
-track's caps. In the reported run, the worst p95 over three repetitions was 13.6 ms for the list and 31.0 ms for
-the detail, with no failed requests.
+track's caps. On the **release image `workflow-management-app:0.1.0-1868e2d52cd3`** (run `20261012T133228Z`), the
+worst p95 over three repetitions was 20.9 ms for the list (24.2 ms filtered) and 48.7 ms for the detail, with no
+failed requests.
 
-The figures below come from `performance/results/20261012T092744Z/summary.md`. `performance/summarize.mjs`
-generates that file from the run's raw outputs, and CI checks it against them.
+The figures come from `performance/results/20261012T133228Z/summary.md`. `performance/summarize.mjs` generates that
+file from the run's raw outputs, and CI checks it against them. The sections below describe the earlier run
+`20261012T092744Z` on `adde98a`'s image. It had the same setup and the same verdict, and the release-state run
+supersedes it.
+
+## Release-state run (`20261012T133228Z`)
+
+| Endpoint | Worst p95 (ms) | Failed | Queries per request |
+|---|---|---|---|
+| list | 20.9 | 0 | 3–4 |
+| list page 2 | 17.1 | 0 | 3 |
+| list filtered | 24.2 | 0 | 3 |
+| detail | 48.7 | 0 | 5–6 |
+
+- Queue age: at most 1.8 s.
+- Time to usable: median 200 ms (1280 px) and 189 ms (375 px).
+- Every footprint snapshot read 3.00 CPUs and 3.00–4.00 GiB, with swap equal to memory, memory.events clean, no
+  restarts and no OOM kills.
 
 ## Setup
 
@@ -43,7 +60,8 @@ generates that file from the run's raw outputs, and CI checks it against them.
 | `20261012T060006Z-INVALID` | **Invalid.** k6 reset each session's cookies every iteration, so 99.7% of list requests were 401s. Its low latencies are failures (`INVALID.md`). |
 | `20261012T074536Z` | Valid, same verdict (worst p95 15.3 / 39.9 ms), on tag `d2fa759`. Superseded (same reason as the next row); its footprint snapshots predate the memory.events check. |
 | `20261012T081123Z` | Valid, same verdict (worst p95 13.2 / 39.2 ms), on tag `d2fa759`. Superseded: the commenting sessions refetched their tickets per comment, about 300 unmeasured requests per repetition. |
-| `20261012T092744Z` | Valid; the run reported above, on the final tag `0.1.0-adde98a5c787`. |
+| `20261012T092744Z` | Valid; detailed in this file (tag `0.1.0-adde98a5c787`). Superseded by the release-state run. |
+| `20261012T133228Z` | Valid; the **release image** `0.1.0-1868e2d52cd3`; the reported verdict. |
 
 ## Limits of this measurement
 

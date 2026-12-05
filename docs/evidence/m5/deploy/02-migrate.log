@@ -1,5 +1,5 @@
 migrate, first run (before the app started):
-Failed executing DbCommand (17ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+Failed executing DbCommand (66ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
 SELECT "MigrationId", "ProductVersion"
 FROM "__EFMigrationsHistory"
 ORDER BY "MigrationId";
@@ -15,6 +15,8 @@ Applying migration '20261011233821_TicketListIndexes'.
 Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.
 Applying migration '20261012022519_NotificationIndexes'.
 Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.
+Applying migration '20261012100346_PostgresRoleHygiene'.
+Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.
 Done.
 exit code: 0
 
@@ -25,3 +27,7 @@ Applied migrations, from __EFMigrationsHistory:
 20261011231422_M2Baseline|10.0.12
 20261011233821_TicketListIndexes|10.0.12
 20261012022519_NotificationIndexes|10.0.12
+20261012100346_PostgresRoleHygiene|10.0.12
+
+TEMPORARY for wma_app: f
+wma_app role settings: lock_timeout=10s, statement_timeout=30s

@@ -12,9 +12,13 @@ app starts; KTD14), `app`, and `proxy` (Caddy, which terminates TLS).
   the development stack's `SameAsRequest`. ASP.NET Core refuses to issue an anti-forgery token on a request that is
   not HTTPS when the policy is `Always`. So plain HTTP, even on 127.0.0.1, cannot work. TLS in front is required.
 - The app trusts the proxy's `X-Forwarded-Proto` (`Proxy__TrustForwardedHeaders=true`) only from the deployment's
-  own network, `Proxy__TrustedNetworks`. Each project has a fixed subnet (`WMA_SUBNET`; `scripts/lib.sh`: deploy
-  10.231.10.0/24, restore .11, perf .12, ci-deploy .13 (outside Docker's default address pools, 172.17-31.0.0/16 and 192.168.0.0/16, which other networks take /16 at a time)). The app refuses to start with trust on and no network.
-  Nothing but the proxy can reach the app anyway; never publish the app's port with this setting on.
+  own network, `Proxy__TrustedNetworks`.
+  - Each project has a fixed subnet (`WMA_SUBNET`; `scripts/lib.sh`): deploy 10.231.10.0/24, restore .11, perf .12,
+    ci-deploy .13.
+  - These are outside Docker's default address pools (172.17–31.0.0/16 and 192.168.0.0/16), which other networks
+    take a /16 at a time.
+  - The app refuses to start with trust on and no network. Nothing but the proxy can reach the app anyway; never
+    publish the app's port with this setting on.
 - **Anything beyond the local machine** needs a real certificate in front (replace `tls internal` in
   `deploy/Caddyfile`, or put another TLS terminator in its place). Then open the published port beyond 127.0.0.1.
   This repo deploys only to localhost.

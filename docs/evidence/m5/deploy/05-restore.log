@@ -1,30 +1,32 @@
-10:01:19 recreating jh-wma-restore from nothing
-10:01:22 restoring backups/jh-wma-deploy-20261012T100118Z.dump (46635 bytes, sha256 739bd11b8e6b756f7bf6b1cb55fd982b24e2b176f05649b258374ca2246df33c)
-10:01:22 migrating and starting the app
-10:01:29 backup counts:   tickets=1 comments=1 activity_events=5 notifications=2 users=5
-10:01:29 restored counts: tickets=1 comments=1 activity_events=5 notifications=2 users=5
-10:01:29 smoke test against the restored environment
-health: ready                      200 GET /health/ready  request-id 0HNP88V46OEG3:00000001
-ada: anti-forgery token            204 GET /api/session/antiforgery  request-id 0HNP88V46OEG3:00000002
-ada: sign in                       200 POST /api/session  request-id 0HNP88V46OEG3:00000003
-ada: refresh anti-forgery token    204 GET /api/session/antiforgery  request-id 0HNP88V46OEG3:00000004
-ada: organizations                 200 GET /api/organizations  request-id 0HNP88V46OEG3:00000005
-ada: members                       200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/members  request-id 0HNP88V46OEG3:00000006
-ada: create ticket, assign Ben     201 POST /api/organizations/0199a000-0000-7000-8000-000000000001/tickets  request-id 0HNP88V46OEG3:00000007
-ada: comment                       201 POST /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f8f-67f6-70ea-ab69-dbe518f28939/comments  request-id 0HNP88V46OEG3:00000008
-ben: anti-forgery token            204 GET /api/session/antiforgery  request-id 0HNP88V46OEG3:00000009
-ben: sign in                       200 POST /api/session  request-id 0HNP88V46OEG3:0000000A
-ben: refresh anti-forgery token    204 GET /api/session/antiforgery  request-id 0HNP88V46OEG3:0000000B
-ben: open ticket                   200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f8f-67f6-70ea-ab69-dbe518f28939  request-id 0HNP88V46OEG3:0000000C
-ben: start progress                200 PATCH /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f8f-67f6-70ea-ab69-dbe518f28939  request-id 0HNP88V46OEG3:0000000D
-ben: resolve                       200 PATCH /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f8f-67f6-70ea-ab69-dbe518f28939  request-id 0HNP88V46OEG3:0000000E
-ben: notifications                 200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/notifications  request-id 0HNP88V46OEG3:0000000F
-ben: notifications                 200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/notifications  request-id 0HNP88V46OEG3:00000010
-ben: read notification             204 POST /api/organizations/0199a000-0000-7000-8000-000000000001/notifications/01a12f8f-6c8f-7cf9-bbef-41543425ae85/read  request-id 0HNP88V46OEG3:00000011
-ada: sign out                      204 DELETE /api/session  request-id 0HNP88V46OEG3:00000012
-ada: session is gone               401 GET /api/session  request-id 0HNP88V46OEG3:00000013
-ben: sign out                      204 DELETE /api/session  request-id 0HNP88V46OEG3:00000014
-ben: session is gone               401 GET /api/session  request-id 0HNP88V46OEG3:00000015
-SMOKE PASS: ticket 01a12f8f-67f6-70ea-ab69-dbe518f28939 went from sign-in to resolved, notification read
-10:01:31 RESTORE PASS: counts match and the smoke test passed on jh-wma-restore
+13:51:45 recreating jh-wma-restore from nothing
+13:51:49 restoring backups/jh-wma-deploy-20261012T135145Z.dump (46914 bytes, sha256 bc1c4b498a96496aed0365d66ad97c31fed548e881abb15caff6b433abd43b3d)
+13:51:49 restored database: TEMPORARY revoked from PUBLIC (wma_app has no TEMP)
+13:51:50 backup counts:   tickets=1 comments=1 activity_events=5 notifications=2 users=5
+13:51:50 restored counts: tickets=1 comments=1 activity_events=5 notifications=2 users=5
+13:51:50 migrating and starting the app
+13:51:56 smoke test against the restored environment
+health: ready                      200 GET /health/ready  request-id 0HNP8CVT1724O:00000001
+ada: anti-forgery token            204 GET /api/session/antiforgery  request-id 0HNP8CVT1724O:00000002
+ada: sign in                       200 POST /api/session  request-id 0HNP8CVT1724O:00000003
+ada: refresh anti-forgery token    204 GET /api/session/antiforgery  request-id 0HNP8CVT1724O:00000004
+ada: organizations                 200 GET /api/organizations  request-id 0HNP8CVT1724O:00000005
+ada: members                       200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/members  request-id 0HNP8CVT1724O:00000006
+ada: create ticket, assign Ben     201 POST /api/organizations/0199a000-0000-7000-8000-000000000001/tickets  request-id 0HNP8CVT1724O:00000007
+ada: comment                       201 POST /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a13062-642b-77fe-9a77-99fbd4cf428e/comments  request-id 0HNP8CVT1724O:00000008
+ben: anti-forgery token            204 GET /api/session/antiforgery  request-id 0HNP8CVT1724O:00000009
+ben: sign in                       200 POST /api/session  request-id 0HNP8CVT1724O:0000000A
+ben: refresh anti-forgery token    204 GET /api/session/antiforgery  request-id 0HNP8CVT1724O:0000000B
+ben: open ticket                   200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a13062-642b-77fe-9a77-99fbd4cf428e  request-id 0HNP8CVT1724O:0000000C
+ben: start progress                200 PATCH /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a13062-642b-77fe-9a77-99fbd4cf428e  request-id 0HNP8CVT1724O:0000000D
+ben: resolve                       200 PATCH /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a13062-642b-77fe-9a77-99fbd4cf428e  request-id 0HNP8CVT1724O:0000000E
+ben: notifications                 200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/notifications  request-id 0HNP8CVT1724O:0000000F
+ben: notifications                 200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/notifications  request-id 0HNP8CVT1724O:00000010
+ben: notifications                 200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/notifications  request-id 0HNP8CVT1724O:00000011
+ben: read notification             204 POST /api/organizations/0199a000-0000-7000-8000-000000000001/notifications/01a13062-69f4-7b9d-a5bc-cdba35f04a7c/read  request-id 0HNP8CVT1724O:00000012
+ada: sign out                      204 DELETE /api/session  request-id 0HNP8CVT1724O:00000013
+ada: session is gone               401 GET /api/session  request-id 0HNP8CVT1724O:00000014
+ben: sign out                      204 DELETE /api/session  request-id 0HNP8CVT1724O:00000015
+ben: session is gone               401 GET /api/session  request-id 0HNP8CVT1724O:00000016
+SMOKE PASS: ticket 01a13062-642b-77fe-9a77-99fbd4cf428e went from sign-in to resolved, notification read
+13:51:59 RESTORE PASS: counts match and the smoke test passed on jh-wma-restore
 restore exit=0

@@ -1,0 +1,5 @@
+ Volume jh-wma-ci-deploy_db-data  Removing
+ Volume jh-wma-ci-deploy_db-data  Removed
+ Network jh-wma-ci-deploy_default  Creating
+ Network jh-wma-ci-deploy_default  Error
+failed to create network jh-wma-ci-deploy_default: Error response from daemon: invalid pool request: Pool overlaps with other one on this address space

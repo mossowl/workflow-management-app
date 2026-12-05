@@ -1,5 +1,5 @@
-dump:     backups/jh-wma-deploy-20261012T100118Z.dump
-size:     46635 bytes
-sha256:   739bd11b8e6b756f7bf6b1cb55fd982b24e2b176f05649b258374ca2246df33c
+dump:     backups/jh-wma-deploy-20261012T135145Z.dump
+size:     46914 bytes
+sha256:   bc1c4b498a96496aed0365d66ad97c31fed548e881abb15caff6b433abd43b3d
 counts:   tickets=1 comments=1 activity_events=5 notifications=2 users=5
 backup exit=0
