@@ -13,11 +13,13 @@ jh_run() {
 }
 
 # The deployment-shaped stacks (deploy/compose.deploy.yaml): compose project, the proxy's port on 127.0.0.1, and the
-# project's own subnet (the only network whose forwarded headers the app trusts).
-DEPLOY_PROJECT=jh-wma-deploy DEPLOY_PORT=8443 DEPLOY_SUBNET=172.30.10.0/24
-RESTORE_PROJECT=jh-wma-restore RESTORE_PORT=8444 RESTORE_SUBNET=172.30.11.0/24
-PERF_PROJECT=jh-wma-perf PERF_PORT=8446 PERF_SUBNET=172.30.12.0/24
-CI_DEPLOY_PROJECT=jh-wma-ci-deploy CI_DEPLOY_PORT=8445 CI_DEPLOY_SUBNET=172.30.13.0/24
+# project's own subnet (the only network whose forwarded headers the app trusts). The subnets sit outside Docker's
+# default address pools (172.17-31.0.0/16, 192.168.0.0/16): a fixed subnet inside them collides with networks Docker
+# hands out a /16 at a time.
+DEPLOY_PROJECT=jh-wma-deploy DEPLOY_PORT=8443 DEPLOY_SUBNET=10.231.10.0/24
+RESTORE_PROJECT=jh-wma-restore RESTORE_PORT=8444 RESTORE_SUBNET=10.231.11.0/24
+PERF_PROJECT=jh-wma-perf PERF_PORT=8446 PERF_SUBNET=10.231.12.0/24
+CI_DEPLOY_PROJECT=jh-wma-ci-deploy CI_DEPLOY_PORT=8445 CI_DEPLOY_SUBNET=10.231.13.0/24
 
 # One browser-test runner at a time on the shared e2e database
 # (docs/solutions/workflow-issues/one-playwright-runner-at-a-time-on-the-shared-e2e-database.md).
