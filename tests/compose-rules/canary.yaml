@@ -1,0 +1,21 @@
+# Canary control for scripts/check-compose.sh. It breaks several rules and plants the value canary7f3a in every
+# value field (identifiers such as the service name are locations, which messages do name). The check must fail,
+# and its output must not contain the value. It has no "expect" line; check-compose.sh runs it separately.
+services:
+  s:
+    image: canary7f3a/canary7f3a:canary7f3a
+    labels: {jobs.team: canary7f3a, jobs.repo: canary7f3a}
+    user: "canary7f3a"
+    cpus: "0.1"
+    mem_limit: 64m
+    memswap_limit: 128m
+    environment: {CANARY7F3A: canary7f3a}
+    command: ["canary7f3a"]
+    volumes: ["/tmp/canary7f3a:/canary7f3a"]
+    shm_size: 1g
+volumes:
+  s:
+    labels: {jobs.team: canary7f3a}
+networks:
+  default:
+    labels: {jobs.team: canary7f3a}

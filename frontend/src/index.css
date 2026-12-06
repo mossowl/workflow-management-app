@@ -1,0 +1,269 @@
+:root {
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #1a1a1a;
+  background: #fff;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  padding: 1rem;
+}
+
+main.narrow {
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #ccc;
+}
+
+.app-header p {
+  margin: 0;
+}
+
+.app-header nav {
+  display: flex;
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.field.inline {
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  gap: 0.5rem;
+}
+
+input,
+select,
+button {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex="-1"]:focus-visible {
+  outline: 3px solid #1a5fb4;
+  outline-offset: 2px;
+}
+
+.error {
+  color: #a51d2d;
+}
+
+.notice,
+.panel {
+  border: 1px solid #1a5fb4;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+}
+
+.member-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.25rem 0;
+}
+
+.role {
+  color: #555;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.list-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.ticket-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.ticket-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #ddd;
+}
+
+.ticket-list a {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+
+.ticket-list a[aria-current="page"] {
+  font-weight: bold;
+}
+
+.pager {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.button-link {
+  display: inline-block;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #1a5fb4;
+}
+
+.status {
+  font-size: 0.9em;
+  color: #333;
+}
+
+.ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: center;
+}
+
+.ticket-actions p {
+  margin: 0;
+}
+
+.timeline {
+  padding-left: 1.25rem;
+}
+
+.timeline p {
+  margin: 0.25rem 0;
+}
+
+.comment-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-left: 3px solid #ccc;
+  padding-left: 0.5rem;
+}
+
+textarea {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  max-width: 100%;
+}
+
+input {
+  max-width: 100%;
+}
+
+.field-error {
+  color: #a51d2d;
+  margin: 0;
+}
+
+button.secondary {
+  margin-top: 0.75rem;
+}
+
+/* One column on small screens: an open ticket replaces the list. List beside detail from 1024px (R20). */
+.tickets-split.has-detail .ticket-list-pane {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .tickets-split {
+    display: grid;
+    grid-template-columns: minmax(18rem, 2fr) 3fr;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  .tickets-split.has-detail .ticket-list-pane {
+    display: block;
+  }
+}
+
+fieldset.plain {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.badge {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 0.3em;
+  padding: 0 0.35em;
+  border-radius: 0.7em;
+  background: #1a5fb4;
+  color: #fff;
+  font-size: 0.85em;
+  text-align: center;
+}
+
+.notification-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.notification-list li {
+  border-bottom: 1px solid #ddd;
+}
+
+button.notification {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0.6rem 0.25rem;
+  cursor: pointer;
+}
+
+.unread-marker {
+  font-size: 0.8em;
+  font-weight: bold;
+  border: 1px solid currentColor;
+  padding: 0 0.3em;
+}
+
+li.unread strong {
+  font-weight: bold;
+}

@@ -1,0 +1,10 @@
+12:33:53 starting db and migrating
+12:34:04 seeding 2000 pending work rows (marker: crash-recovery 20261012T123353Z)
+12:34:05 starting the app (try 1); it begins draining at once
+12:34:11 killed the app mid-run: claimed=8 done=252 pending=1740
+12:34:11 restarting the app
+12:35:13 drained: done=2000
+12:35:14 rows=2000 notifications=2000 distinct(event,recipient)=2000 failed=0 reclaimed(attempts>1)=8
+12:35:14 tickets md5 before=5c8e3cb64bd1a9eef62583ce5dd4335b after=5c8e3cb64bd1a9eef62583ce5dd4335b
+12:35:14 claims held at the kill=8, taken over after the restart=8
+12:35:14 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged

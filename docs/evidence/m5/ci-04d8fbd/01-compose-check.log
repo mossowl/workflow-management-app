@@ -1,0 +1,4 @@
+running stack within budget: 0 JH containers: 0.00 CPUs, 0.00 GiB (budget 3 CPUs, 5.00 GiB); every container capped, swap equal to memory, memory.events max/oom/oom_kill 0, no restarts, no OOM kills
+rule controls checked: 35
+compose files passed: compose.yaml, deploy/compose.deploy.yaml
+docker run check passed

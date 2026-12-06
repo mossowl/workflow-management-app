@@ -1,0 +1,21 @@
+
+> workflow-management-app-frontend@0.1.0 lint
+> eslint .
+
+
+> workflow-management-app-frontend@0.1.0 typecheck
+> tsc -b
+
+An issue was encountered verifying workloads. For more information, run "dotnet workload update".
+  Persistence -> /workspace/backend/Persistence/bin/Debug/net10.0/WorkflowApp.Persistence.dll
+  Application -> /workspace/backend/Application/bin/Debug/net10.0/WorkflowApp.Application.dll
+  Notifications -> /workspace/backend/Notifications/bin/Debug/net10.0/WorkflowApp.Notifications.dll
+  Api -> /workspace/backend/Api/bin/Debug/net10.0/WorkflowApp.Api.dll
+  Backend.UnitTests -> /workspace/tests/unit/Backend.UnitTests/bin/Debug/net10.0/WorkflowApp.Backend.UnitTests.dll
+  Backend.IntegrationTests -> /workspace/tests/integration/Backend.IntegrationTests/bin/Debug/net10.0/WorkflowApp.Backend.IntegrationTests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:12.93

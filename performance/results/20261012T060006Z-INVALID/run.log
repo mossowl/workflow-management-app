@@ -1,0 +1,77 @@
+06:00:06 deploying workflow-management-app:0.1.0-d2fa7593ec0b as jh-wma-perf (fresh volume, query counting on)
+Seed complete.
+Perf seed complete: 10000 tickets.
+06:00:23 seed --perf 10000 took 6 s
+run: 20261012T060006Z
+image: workflow-management-app:0.1.0-d2fa7593ec0b sha256:a9c75cdcc0e55d773dbd207157ec5528756463c67f0beb2e5c2b7153e640e4b9
+git commit: 4b02780587b3752008547ee594ec2a0ce2826588 (working tree dirty)
+build mode: Release (runtime image), frontend production build
+host: Linux 6.8.0-138-generic; 12 CPUs; 12th Gen Intel(R) Core(TM) i5-12400; 23.3 GiB RAM
+docker: Docker version 29.1.3, build 29.1.3-0ubuntu3~22.04.2; Docker Compose version v2.32.4
+k6: k6 v2.0.0+dirty (commit/8c3be52cc1-dirty, go1.26.3, linux/amd64)
+caps as Docker applied them (NanoCpus, Memory and MemorySwap in bytes; MemorySwap = Memory means no swap):
+  /jh-wma-perf-app-1 cpus=1000000000 mem=1073741824 memswap=1073741824
+  /jh-wma-perf-db-1 cpus=500000000 mem=805306368 memswap=805306368
+  /jh-wma-perf-proxy-1 cpus=500000000 mem=268435456 memswap=268435456
+  k6 cpus=1 mem=1g memswap=1g (compose k6 service; run containers are checked below as they start)
+dataset: seed --perf 10000 (fixed seed); rows: tickets=10000 comments=6000 activity_events=23500
+request mix per session iteration: list, list page 2 (cursor), list filtered by status, detail; then 1 s pause
+plus 1 comment/s from Ada during the measurement (notification work for the queue-age sample)
+warm-up 1 min, measurement 5 min, 20 sessions, 3 repetitions; cache warm after warm-up; TLS through the proxy
+06:00:25 repetition 1: k6 starting
+06:06:28 repetition 1: done
+endpoint            count     p50 ms   p95 ms   p99 ms   failed
+list                 5903       1.3      3.7      6.7 5883
+list_page2             20      13.8     84.8     85.0 0
+list_filtered        5903       1.0      3.4      7.1 5883
+detail                 20      50.2     58.0     58.5 0
+comment                 2     127.1    170.9    174.8 0
+
+06:06:28 repetition 2: k6 starting
+06:12:30 repetition 2: done
+endpoint            count     p50 ms   p95 ms   p99 ms   failed
+list                 5940       1.5      4.8      7.0 5920
+list_page2             20       6.2      8.0      8.1 0
+list_filtered        5940       1.1      4.3      7.2 5920
+detail                 20      84.3    125.8    126.2 0
+comment                 2      29.7     46.3     47.7 0
+
+06:12:30 repetition 3: k6 starting
+06:18:32 repetition 3: done
+endpoint            count     p50 ms   p95 ms   p99 ms   failed
+list                 5941       1.2      4.3      7.5 5921
+list_page2             20       2.7    398.1    398.3 0
+list_filtered        5941       0.7      3.5      6.5 5921
+detail                 20      95.2    312.9    380.6 0
+comment                 2     251.4    473.6    493.3 0
+
+06:18:32 time to usable content: 10 samples at 1280 and 375 px
+{
+  "project": "desktop-1280",
+  "samplesMs": [
+    144.29999999701977,
+    172.69999998807907,
+    205.5,
+    197.09999999403954,
+    193.3999999910593,
+    118.20000000298023,
+    126.3999999910593,
+    127.29999999701977,
+    121.20000000298023,
+    172.29999999701977
+  ]
+}{
+  "project": "mobile-375",
+  "samplesMs": [
+    113.6000000089407,
+    184.09999999403954,
+    202.79999999701977,
+    220.20000000298023,
+    136.59999999403954,
+    169.5,
+    196.70000000298023,
+    201.3999999910593,
+    97.29999999701977,
+    169.59999999403954
+  ]
+}06:18:40 measurement complete: performance/results/20261012T060006Z

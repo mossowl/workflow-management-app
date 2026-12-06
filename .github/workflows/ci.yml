@@ -1,0 +1,28 @@
+# NOT EXECUTED — pending by design (R28, KTD18; JH/BLOCKERS.md #1).
+# This workspace has no remotes, so this workflow has never run on a hosted runner. It is the hosted counterpart of
+# the local pipeline and calls the same script; the executed proof of the pipeline is scripts/ci.sh run locally
+# (docs/evidence/m5.md). Before relying on it, run it once on a hosted runner and record the result.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Local pipeline (build, all test layers, versioned image, crash recovery, smoke)
+        run: scripts/ci.sh
+      - name: Keep the step logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-logs
+          path: .ci-logs/

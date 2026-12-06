@@ -1,0 +1,19 @@
+commit: d2fa7593ec0b3458c6acfee1f27eb987186df304
+tag: 0.1.0-d2fa7593ec0b
+started: 2026-10-12T05:29:29Z
+host: Linux 6.8.0-138-generic, 12 CPUs; Docker version 29.1.3, build 29.1.3-0ubuntu3~22.04.2; Docker Compose version v2.32.4
+step 01 compose-check: passed in 1 s
+step 02 build-images: passed in 0 s
+step 03 restore: passed in 47 s
+step 04 lint-typecheck: passed in 29 s
+step 05 unit-tests: passed in 15 s
+step 06 integration-tests: passed in 82 s
+step 07 migration-checks: passed in 18 s
+step 08 versioned-image: passed in 1 s
+step 09 browser-and-accessibility: passed in 288 s
+step 10 crash-recovery: passed in 77 s
+step 11 smoke-fresh-deployment: passed in 17 s
+finished: 2026-10-12T05:39:04Z
+workflow-management-app:0.1.0-d2fa7593ec0b a9c75cdcc0e5 351MB
+workflow-management-app-migrator:0.1.0-d2fa7593ec0b 7e54b20b5b9c 371MB
+result: PASS

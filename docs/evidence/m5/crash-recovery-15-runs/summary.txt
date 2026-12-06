@@ -1,0 +1,16 @@
+run 1 exit=0 10:32:44 killed the app mid-run: claimed=14 done=306 pending=1680 10:33:48 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 2 exit=0 10:34:03 killed the app mid-run: claimed=11 done=269 pending=1720 10:35:05 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 3 exit=0 10:35:21 killed the app mid-run: claimed=16 done=284 pending=1700 10:36:22 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 4 exit=0 10:36:38 killed the app mid-run: claimed=11 done=329 pending=1660 10:37:42 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 5 exit=0 10:37:59 killed the app mid-run: claimed=13 done=407 pending=1580 10:39:02 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 6 exit=0 10:39:17 killed the app mid-run: claimed=20 done=280 pending=1700 10:40:22 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 7 exit=0 10:40:37 killed the app mid-run: claimed=12 done=268 pending=1720 10:41:41 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 8 exit=0 10:41:57 killed the app mid-run: claimed=18 done=282 pending=1700 10:43:00 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 9 exit=0 10:43:16 killed the app mid-run: claimed=6 done=314 pending=1680 10:44:19 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 10 exit=0 10:44:35 killed the app mid-run: claimed=16 done=244 pending=1740 10:45:37 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 11 exit=0 10:45:54 killed the app mid-run: claimed=9 done=371 pending=1620 10:46:58 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 12 exit=0 10:47:14 killed the app mid-run: claimed=20 done=240 pending=1740 10:48:16 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 13 exit=0 10:48:32 killed the app mid-run: claimed=4 done=316 pending=1680 10:49:34 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 14 exit=0 10:49:50 killed the app mid-run: claimed=19 done=301 pending=1680 10:50:54 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+run 15 exit=0 10:51:10 killed the app mid-run: claimed=20 done=220 pending=1760 10:52:13 PASS: exactly one notification per (event, recipient); killed claims were taken over; tickets unchanged 
+done

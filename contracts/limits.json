@@ -1,0 +1,16 @@
+{
+  "$comment": "Field limits (R32), counted in characters after trimming. The frontend imports this file and a backend test asserts its validators match it (KTD10).",
+  "ticket": {
+    "title": { "minLength": 1, "maxLength": 200 },
+    "description": { "minLength": 0, "maxLength": 10000 }
+  },
+  "comment": {
+    "body": { "minLength": 1, "maxLength": 5000 }
+  },
+  "idempotencyKey": { "minLength": 8, "maxLength": 128, "pattern": "^[A-Za-z0-9_-]+$" },
+  "pageSize": {
+    "tickets": { "min": 1, "max": 100, "default": 25 },
+    "timeline": { "min": 1, "max": 100, "default": 50 },
+    "notifications": { "min": 1, "max": 100, "default": 25 }
+  }
+}

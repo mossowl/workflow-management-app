@@ -1,0 +1,16 @@
+commit: 8744e80b326d38847267ab07c55bec85b9672987
+tag: 0.1.0-8744e80b326d
+started: 2026-10-12T10:06:28Z
+host: Linux 6.8.0-138-generic, 12 CPUs; Docker version 29.1.3, build 29.1.3-0ubuntu3~22.04.2; Docker Compose version v2.32.4
+step 01 compose-check: passed in 2 s
+step 02 generated-evidence: passed in 1 s
+step 03 script-tests: passed in 0 s
+step 04 build-images: passed in 33 s
+step 05 restore: passed in 54 s
+step 06 lint-typecheck: passed in 29 s
+step 07 unit-tests: passed in 14 s
+step 08 integration-tests: passed in 86 s
+step 09 migration-checks: passed in 19 s
+step 10 versioned-image: passed in 0 s
+step 11 browser-and-accessibility: passed in 303 s
+step 12 crash-recovery: FAILED after 18 s (see docs/evidence/m5/ci/12-crash-recovery.log)

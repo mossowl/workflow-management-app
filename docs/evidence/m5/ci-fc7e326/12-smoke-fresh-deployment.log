@@ -1,0 +1,84 @@
+ Volume jh-wma-ci-deploy_db-data  Removing
+ Volume jh-wma-ci-deploy_db-data  Removed
+ Network jh-wma-ci-deploy_default  Creating
+ Network jh-wma-ci-deploy_default  Created
+ Volume "jh-wma-ci-deploy_db-data"  Creating
+ Volume "jh-wma-ci-deploy_db-data"  Created
+ Container jh-wma-ci-deploy-db-1  Creating
+ Container jh-wma-ci-deploy-db-1  Created
+ Container jh-wma-ci-deploy-migrate-1  Creating
+ Container jh-wma-ci-deploy-migrate-1  Created
+ Container jh-wma-ci-deploy-app-1  Creating
+ Container jh-wma-ci-deploy-app-1  Created
+ Container jh-wma-ci-deploy-proxy-1  Creating
+ Container jh-wma-ci-deploy-proxy-1  Created
+ Container jh-wma-ci-deploy-db-1  Starting
+ Container jh-wma-ci-deploy-db-1  Started
+ Container jh-wma-ci-deploy-db-1  Waiting
+ Container jh-wma-ci-deploy-db-1  Healthy
+ Container jh-wma-ci-deploy-migrate-1  Starting
+ Container jh-wma-ci-deploy-migrate-1  Started
+ Container jh-wma-ci-deploy-migrate-1  Waiting
+ Container jh-wma-ci-deploy-migrate-1  Exited
+ Container jh-wma-ci-deploy-app-1  Starting
+ Container jh-wma-ci-deploy-app-1  Started
+ Container jh-wma-ci-deploy-app-1  Waiting
+ Container jh-wma-ci-deploy-app-1  Healthy
+ Container jh-wma-ci-deploy-proxy-1  Starting
+ Container jh-wma-ci-deploy-proxy-1  Started
+ Container jh-wma-ci-deploy-proxy-1  Waiting
+ Container jh-wma-ci-deploy-db-1  Waiting
+ Container jh-wma-ci-deploy-migrate-1  Waiting
+ Container jh-wma-ci-deploy-app-1  Waiting
+ Container jh-wma-ci-deploy-migrate-1  Exited
+ Container jh-wma-ci-deploy-db-1  Healthy
+ Container jh-wma-ci-deploy-proxy-1  Healthy
+ Container jh-wma-ci-deploy-app-1  Healthy
+ Container jh-wma-ci-deploy-db-1  Running
+ Container jh-wma-ci-deploy-migrate-1  Created
+ Container jh-wma-ci-deploy-db-1  Waiting
+ Container jh-wma-ci-deploy-db-1  Healthy
+ Container jh-wma-ci-deploy-migrate-1  Starting
+ Container jh-wma-ci-deploy-migrate-1  Started
+Seed complete.
+health: ready                      200 GET /health/ready  request-id 0HNP88523VLJK:00000001
+ada: anti-forgery token            204 GET /api/session/antiforgery  request-id 0HNP88523VLJK:00000002
+ada: sign in                       200 POST /api/session  request-id 0HNP88523VLJK:00000003
+ada: refresh anti-forgery token    204 GET /api/session/antiforgery  request-id 0HNP88523VLJK:00000004
+ada: organizations                 200 GET /api/organizations  request-id 0HNP88523VLJK:00000005
+ada: members                       200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/members  request-id 0HNP88523VLJK:00000006
+ada: create ticket, assign Ben     201 POST /api/organizations/0199a000-0000-7000-8000-000000000001/tickets  request-id 0HNP88523VLJK:00000007
+ada: comment                       201 POST /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f64-c6a3-7c1f-a0ae-6918ee3472da/comments  request-id 0HNP88523VLJK:00000008
+ben: anti-forgery token            204 GET /api/session/antiforgery  request-id 0HNP88523VLJK:00000009
+ben: sign in                       200 POST /api/session  request-id 0HNP88523VLJK:0000000A
+ben: refresh anti-forgery token    204 GET /api/session/antiforgery  request-id 0HNP88523VLJK:0000000B
+ben: open ticket                   200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f64-c6a3-7c1f-a0ae-6918ee3472da  request-id 0HNP88523VLJK:0000000C
+ben: start progress                200 PATCH /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f64-c6a3-7c1f-a0ae-6918ee3472da  request-id 0HNP88523VLJK:0000000D
+ben: resolve                       200 PATCH /api/organizations/0199a000-0000-7000-8000-000000000001/tickets/01a12f64-c6a3-7c1f-a0ae-6918ee3472da  request-id 0HNP88523VLJK:0000000E
+ben: notifications                 200 GET /api/organizations/0199a000-0000-7000-8000-000000000001/notifications  request-id 0HNP88523VLJK:0000000F
+ben: read notification             204 POST /api/organizations/0199a000-0000-7000-8000-000000000001/notifications/01a12f64-c7b1-77b7-aad9-b54a0fe51425/read  request-id 0HNP88523VLJK:00000010
+ada: sign out                      204 DELETE /api/session  request-id 0HNP88523VLJK:00000011
+ada: session is gone               401 GET /api/session  request-id 0HNP88523VLJK:00000012
+ben: sign out                      204 DELETE /api/session  request-id 0HNP88523VLJK:00000013
+ben: session is gone               401 GET /api/session  request-id 0HNP88523VLJK:00000014
+SMOKE PASS: ticket 01a12f64-c6a3-7c1f-a0ae-6918ee3472da went from sign-in to resolved, notification read
+ Container jh-wma-ci-deploy-proxy-1  Stopping
+ Container jh-wma-ci-deploy-proxy-1  Stopped
+ Container jh-wma-ci-deploy-proxy-1  Removing
+ Container jh-wma-ci-deploy-proxy-1  Removed
+ Container jh-wma-ci-deploy-app-1  Stopping
+ Container jh-wma-ci-deploy-app-1  Stopped
+ Container jh-wma-ci-deploy-app-1  Removing
+ Container jh-wma-ci-deploy-app-1  Removed
+ Container jh-wma-ci-deploy-migrate-1  Stopping
+ Container jh-wma-ci-deploy-migrate-1  Stopped
+ Container jh-wma-ci-deploy-migrate-1  Removing
+ Container jh-wma-ci-deploy-migrate-1  Removed
+ Container jh-wma-ci-deploy-db-1  Stopping
+ Container jh-wma-ci-deploy-db-1  Stopped
+ Container jh-wma-ci-deploy-db-1  Removing
+ Container jh-wma-ci-deploy-db-1  Removed
+ Volume jh-wma-ci-deploy_db-data  Removing
+ Network jh-wma-ci-deploy_default  Removing
+ Volume jh-wma-ci-deploy_db-data  Removed
+ Network jh-wma-ci-deploy_default  Removed

@@ -1,0 +1,2 @@
+Passed!  - Failed:     0, Passed:    58, Skipped:     0, Total:    58, Duration: 1 s - WorkflowApp.Backend.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:   193, Skipped:     0, Total:   193, Duration: 1 m 10 s - WorkflowApp.Backend.IntegrationTests.dll (net10.0)

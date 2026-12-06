@@ -1,0 +1,16 @@
+run: 20261012T081123Z
+image: workflow-management-app:0.1.0-d2fa7593ec0b sha256:a9c75cdcc0e55d773dbd207157ec5528756463c67f0beb2e5c2b7153e640e4b9
+git commit: 4a52924b492785807b0fc6dc62cb99bd97ed7eee (working tree dirty)
+build mode: Release (runtime image), frontend production build
+host: Linux 6.8.0-138-generic; 12 CPUs; 12th Gen Intel(R) Core(TM) i5-12400; 23.3 GiB RAM
+docker: Docker version 29.1.3, build 29.1.3-0ubuntu3~22.04.2; Docker Compose version v2.32.4
+k6: k6 v2.0.0+dirty (commit/8c3be52cc1-dirty, go1.26.3, linux/amd64)
+caps as Docker applied them (NanoCpus, Memory and MemorySwap in bytes; MemorySwap = Memory means no swap):
+  /jh-wma-perf-app-1 cpus=1000000000 mem=1073741824 memswap=1073741824
+  /jh-wma-perf-db-1 cpus=500000000 mem=805306368 memswap=805306368
+  /jh-wma-perf-proxy-1 cpus=500000000 mem=268435456 memswap=268435456
+  k6 cpus=1 mem=1g memswap=1g (compose k6 service; run containers are checked below as they start)
+dataset: seed --perf 10000 (fixed seed); rows: tickets=10000 comments=6000 activity_events=23500
+request mix per session iteration: list, list page 2 (cursor), list filtered by status, detail; then 1 s pause
+plus 1 comment/s from Ada during the measurement (notification work for the queue-age sample)
+warm-up 1 min, measurement 5 min, 20 sessions, 3 repetitions; cache warm after warm-up; TLS through the proxy
